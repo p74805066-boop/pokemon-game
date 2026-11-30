@@ -1,0 +1,294 @@
+import React, { useState } from 'react';
+import { retroAudio } from '../game/audio';
+import { getGen5Sprites } from '../game/gen5Sprites';
+import { getHpStatus, SPECIES, TYPE_COLORS } from '../game/pokedex';
+import { Inventory, Language, PokemonInstance } from '../game/types';
+import { PixelSprite } from './PixelSprite';
+import { PokemonMiniDexCard } from './PokemonMiniDexCard';
+
+interface BagPartyModalProps {
+  lang: Language;
+  party: PokemonInstance[];
+  inventory: Inventory;
+  coins: number;
+  caughtSpecies: Set<string>;
+  currentLocation: string;
+  onSetLead: (index: number) => void;
+  onUseItemOnParty: (item: 'potion' | 'super_potion' | 'casteliacone', partyIndex: number) => void;
+  onClose: () => void;
+}
+
+export const BagPartyModal: React.FC<BagPartyModalProps> = ({
+  lang,
+  party,
+  inventory,
+  coins,
+  caughtSpecies,
+  currentLocation,
+  onSetLead,
+  onUseItemOnParty,
+  onClose,
+}) => {
+  const sprites = getGen5Sprites();
+  const [selectedHealItem, setSelectedHealItem] = useState<
+    'potion' | 'super_potion' | 'casteliacone' | null
+  >(null);
+  const [inspectedUid, setInspectedUid] = useState<string | null>(null);
+  const inspectedMon = party.find((m) => m.uid === inspectedUid) || null;
+
+  return (
+    <div className="absolute inset-0 z-30 bg-black/75 flex items-center justify-center p-3 sm:p-5">
+      <div className="gen5-panel w-full max-w-2xl max-h-full overflow-y-auto p-4 text-[#F1F5F9]">
+        {/* Sleek Gen 5 Menu Header */}
+        <div className="flex items-center justify-between gap-4 pb-3 border-b border-[#3C4A62] mb-4">
+          <div className="flex items-center gap-3">
+            <img src={sprites.icons.bag} alt="Bag" className="w-8 h-8 pixelated" />
+            <div>
+              <h2 className="font-bold text-base sm:text-lg leading-tight">
+                {lang === 'ko' ? '라이브캐스터 메뉴 · 파티 & 가방' : 'Xtransceiver Menu · Party & Bag'}
+              </h2>
+              <div className="text-xs text-[#38BDF8] font-pixel tabular-nums">
+                {currentLocation} · {coins}원 ·{' '}
+                {lang === 'ko' ? `하나도감 ${caughtSpecies.size}/8` : `Unova Dex ${caughtSpecies.size}/8`}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              retroAudio.playBlip();
+              onClose();
+            }}
+            className="gen5-btn bg-[#B91C1C] text-white font-bold text-xs px-3 py-1.5 cursor-pointer whitespace-nowrap"
+          >
+            {lang === 'ko' ? '닫기 [ESC]' : 'Close [ESC]'}
+          </button>
+        </div>
+
+        {/* Inventory Grid */}
+        <div className="mb-4">
+          <div className="text-xs font-bold text-[#94A3B8] mb-2">
+            {lang === 'ko'
+              ? '가방 소지품 (회복 아이템을 선택한 뒤 아래 포켓몬을 클릭하세요)'
+              : 'Items (Select a healing item, then click a Pokémon below)'}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="bg-[#121720] border border-[#323E54] p-2.5 flex items-center gap-2.5">
+              <img src={sprites.icons.pokeball} alt="몬스터볼" className="w-7 h-7 pixelated shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">
+                  {lang === 'ko' ? '몬스터볼' : 'Pokéball'}
+                </div>
+                <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
+                  {inventory.pokeball}개
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                if (inventory.potion > 0) {
+                  retroAudio.playBlip();
+                  setSelectedHealItem(selectedHealItem === 'potion' ? null : 'potion');
+                }
+              }}
+              disabled={inventory.potion <= 0}
+              className={`border p-2.5 flex items-center gap-2.5 text-left cursor-pointer disabled:opacity-45 ${
+                selectedHealItem === 'potion'
+                  ? 'bg-[#26364D] border-[#38BDF8]'
+                  : 'bg-[#121720] border-[#323E54] hover:border-[#5D7294]'
+              }`}
+            >
+              <img src={sprites.icons.potion} alt="상처약" className="w-7 h-7 pixelated shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">
+                  {lang === 'ko' ? '상처약 (+22)' : 'Potion (+22)'}
+                </div>
+                <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
+                  {inventory.potion}개
+                </div>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                if (inventory.super_potion > 0) {
+                  retroAudio.playBlip();
+                  setSelectedHealItem(
+                    selectedHealItem === 'super_potion' ? null : 'super_potion'
+                  );
+                }
+              }}
+              disabled={inventory.super_potion <= 0}
+              className={`border p-2.5 flex items-center gap-2.5 text-left cursor-pointer disabled:opacity-45 ${
+                selectedHealItem === 'super_potion'
+                  ? 'bg-[#26364D] border-[#38BDF8]'
+                  : 'bg-[#121720] border-[#323E54] hover:border-[#5D7294]'
+              }`}
+            >
+              <img
+                src={sprites.icons.superPotion}
+                alt="좋은상처약"
+                className="w-7 h-7 pixelated shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">
+                  {lang === 'ko' ? '좋은상처약 (+50)' : 'Super Potion'}
+                </div>
+                <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
+                  {inventory.super_potion}개
+                </div>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                if (inventory.casteliacone > 0) {
+                  retroAudio.playBlip();
+                  setSelectedHealItem(
+                    selectedHealItem === 'casteliacone' ? null : 'casteliacone'
+                  );
+                }
+              }}
+              disabled={inventory.casteliacone <= 0}
+              className={`border p-2.5 flex items-center gap-2.5 text-left cursor-pointer disabled:opacity-45 ${
+                selectedHealItem === 'casteliacone'
+                  ? 'bg-[#26364D] border-[#38BDF8]'
+                  : 'bg-[#121720] border-[#323E54] hover:border-[#5D7294]'
+              }`}
+            >
+              <img
+                src={sprites.icons.casteliacone}
+                alt="구름아이스"
+                className="w-7 h-7 pixelated shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">
+                  {lang === 'ko' ? '구름아이스 (+60)' : 'Casteliacone'}
+                </div>
+                <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
+                  {inventory.casteliacone}개
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Party Grid */}
+        <div>
+          <div className="text-xs font-bold text-[#94A3B8] mb-2">
+            {selectedHealItem
+              ? lang === 'ko'
+                ? '회복시킬 포켓몬을 선택하세요'
+                : 'Select a Pokémon to heal'
+              : lang === 'ko'
+              ? '동행 파티 (선두 포켓몬이 맵 이동 시에도 함께 따라다닙니다)'
+              : 'Party (Your lead Pokémon walks alongside you across all areas)'}
+          </div>
+          {inspectedMon && (
+            <div className="mb-3 flex justify-center">
+              <PokemonMiniDexCard
+                lang={lang}
+                pokemon={inspectedMon}
+                isPartner={party[0]?.uid === inspectedMon.uid}
+                caught={true}
+                onClose={() => setInspectedUid(null)}
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {party.map((mon, idx) => {
+              const sp = SPECIES[mon.speciesId];
+              const tColor = TYPE_COLORS[sp.type];
+              const hpStatus = getHpStatus(mon.hp, mon.maxHp, lang);
+              const hpPct = Math.max(0, Math.round((mon.hp / mon.maxHp) * 100));
+              return (
+                <div
+                  key={mon.uid}
+                  onClick={() => {
+                    if (selectedHealItem && mon.hp < mon.maxHp) {
+                      onUseItemOnParty(selectedHealItem, idx);
+                      setSelectedHealItem(null);
+                    }
+                  }}
+                  className={`bg-[#121720] border-2 p-2.5 flex items-center gap-3 ${
+                    selectedHealItem && mon.hp < mon.maxHp
+                      ? 'border-[#38BDF8] cursor-pointer hover:bg-[#1E2736]'
+                      : idx === 0
+                      ? 'border-[#22C55E]'
+                      : 'border-[#2C374B]'
+                  }`}
+                >
+                  <PixelSprite speciesId={mon.speciesId} size={48} animate={idx === 0} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm truncate">
+                        {lang === 'ko' ? sp.nameKo : sp.nameEn}
+                      </span>
+                      <span className="font-pixel text-[11px] text-[#38BDF8] tabular-nums shrink-0">
+                        Lv.{mon.level}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 my-1">
+                      <span
+                        className="font-pixel text-[9px] px-1 py-0.5 shrink-0"
+                        style={{ backgroundColor: tColor.bg, color: tColor.text }}
+                      >
+                        {lang === 'ko' ? tColor.labelKo : tColor.labelEn}
+                      </span>
+                      <span
+                        className="font-pixel text-[9px] px-1 py-0.5 shrink-0"
+                        style={{ backgroundColor: hpStatus.badgeBg, color: hpStatus.badgeText }}
+                      >
+                        {hpStatus.label}
+                      </span>
+                      <div className="flex-1 h-2 bg-[#090C11] border border-[#323E54]">
+                        <div
+                          className={`h-full ${hpStatus.colorClass}`}
+                          style={{ width: `${hpPct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-1 text-[11px]">
+                      <span className="font-pixel text-[#94A3B8] tabular-nums">
+                        {lang === 'ko' ? '체력' : 'HP'} {mon.hp}/{mon.maxHp}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            retroAudio.playBlip();
+                            setInspectedUid((prev) => (prev === mon.uid ? null : mon.uid));
+                          }}
+                          className="gen5-btn bg-[#19202D] text-[#38BDF8] text-[10px] px-1.5 py-0.5 cursor-pointer"
+                        >
+                          {lang === 'ko' ? '도감' : 'Info'}
+                        </button>
+                        {idx === 0 ? (
+                          <span className="text-[#22C55E] font-bold">
+                            {lang === 'ko' ? '파트너' : 'Lead'}
+                          </span>
+                        ) : (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              retroAudio.playBlip();
+                              onSetLead(idx);
+                            }}
+                            className="gen5-btn bg-[#232B3A] text-white text-[10px] px-1.5 py-0.5 cursor-pointer"
+                          >
+                            {lang === 'ko' ? '선두' : 'Set Lead'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

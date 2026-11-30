@@ -1,0 +1,132 @@
+import React from 'react';
+import { retroAudio } from '../game/audio';
+import { getGen5Sprites } from '../game/gen5Sprites';
+import { Inventory, Language } from '../game/types';
+
+interface ShopModalProps {
+  lang: Language;
+  coins: number;
+  inventory: Inventory;
+  onBuy: (item: 'pokeball' | 'potion' | 'super_potion' | 'casteliacone', cost: number) => void;
+  onClose: () => void;
+}
+
+export const ShopModal: React.FC<ShopModalProps> = ({
+  lang,
+  coins,
+  inventory,
+  onBuy,
+  onClose,
+}) => {
+  const sprites = getGen5Sprites();
+  const catalog: {
+    key: 'pokeball' | 'potion' | 'super_potion' | 'casteliacone';
+    icon: string;
+    nameEn: string;
+    nameKo: string;
+    descEn: string;
+    descKo: string;
+    cost: number;
+  }[] = [
+    {
+      key: 'pokeball',
+      icon: sprites.icons.pokeball,
+      nameEn: 'Pokéball',
+      nameKo: '몬스터볼',
+      descEn: 'Catches wild Unova Pokémon in battle',
+      descKo: '야생 포켓몬을 잡는 기본 몬스터볼',
+      cost: 80,
+    },
+    {
+      key: 'potion',
+      icon: sprites.icons.potion,
+      nameEn: 'Potion',
+      nameKo: '상처약',
+      descEn: 'Restores 22 HP to one Pokémon',
+      descKo: '포켓몬의 체력을 22 회복',
+      cost: 60,
+    },
+    {
+      key: 'super_potion',
+      icon: sprites.icons.superPotion,
+      nameEn: 'Super Potion',
+      nameKo: '좋은상처약',
+      descEn: 'Restores 50 HP to one Pokémon',
+      descKo: '포켓몬의 체력을 50 회복',
+      cost: 140,
+    },
+    {
+      key: 'casteliacone',
+      icon: sprites.icons.casteliacone,
+      nameEn: 'Casteliacone',
+      nameKo: '구름아이스',
+      descEn: "Castelia's specialty! Restores 60 HP",
+      descKo: '구름시티 특산품! 체력을 60 회복',
+      cost: 160,
+    },
+  ];
+
+  return (
+    <div className="absolute inset-0 z-30 bg-black/75 flex items-center justify-center p-4">
+      <div className="gen5-panel w-full max-w-md p-4 text-[#F1F5F9]">
+        <div className="flex items-center justify-between pb-3 border-b border-[#3C4A62] mb-3">
+          <div>
+            <h2 className="font-bold text-base">
+              {lang === 'ko' ? '하나지방 프렌들리숍' : 'Unova Poké Mart'}
+            </h2>
+            <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
+              {lang === 'ko' ? `소지금: ${coins}원` : `Money: ${coins} P`}
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              retroAudio.playBlip();
+              onClose();
+            }}
+            className="gen5-btn bg-[#B91C1C] text-white font-bold text-xs px-3 py-1.5 cursor-pointer"
+          >
+            {lang === 'ko' ? '나가기' : 'Close'}
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          {catalog.map((item) => (
+            <div
+              key={item.key}
+              className="bg-[#121720] border border-[#323E54] p-2.5 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={item.icon}
+                  alt={lang === 'ko' ? item.nameKo : item.nameEn}
+                  className="w-7 h-7 pixelated shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold truncate">
+                    {lang === 'ko' ? item.nameKo : item.nameEn}{' '}
+                    <span className="font-pixel text-[10px] text-[#94A3B8]">
+                      ({lang === 'ko' ? `${inventory[item.key]}개` : `x${inventory[item.key]}`})
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#CBD5E1] truncate">
+                    {lang === 'ko' ? item.descKo : item.descEn}
+                  </div>
+                </div>
+              </div>
+              <button
+                disabled={coins < item.cost}
+                onClick={() => {
+                  retroAudio.playPickup();
+                  onBuy(item.key, item.cost);
+                }}
+                className="gen5-btn bg-[#15803D] text-white font-pixel text-xs px-3 py-1.5 shrink-0 cursor-pointer disabled:opacity-40 tabular-nums"
+              >
+                {lang === 'ko' ? `${item.cost}원` : `${item.cost}P`}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

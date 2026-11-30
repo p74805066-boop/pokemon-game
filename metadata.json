@@ -1,0 +1,6 @@
+{
+  "name": "Castelia 2.5D: Unova Plaza",
+  "description": "A playable 2.5D pixel art RPG inspired by Pokémon Black and White (Generation 5, Nintendo DS era) set in Castelia City Central Plaza.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
