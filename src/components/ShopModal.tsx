@@ -7,7 +7,7 @@ interface ShopModalProps {
   lang: Language;
   coins: number;
   inventory: Inventory;
-  onBuy: (item: 'pokeball' | 'potion' | 'super_potion' | 'casteliacone', cost: number) => void;
+  onBuy: (item: 'capture_cube' | 'potion' | 'super_potion' | 'star_gelato', cost: number) => void;
   onClose: () => void;
 }
 
@@ -20,7 +20,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 }) => {
   const sprites = getGen5Sprites();
   const catalog: {
-    key: 'pokeball' | 'potion' | 'super_potion' | 'casteliacone';
+    key: 'capture_cube' | 'potion' | 'super_potion' | 'star_gelato';
     icon: string;
     nameEn: string;
     nameKo: string;
@@ -29,53 +29,53 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     cost: number;
   }[] = [
     {
-      key: 'pokeball',
-      icon: sprites.icons.pokeball,
-      nameEn: 'Pokéball',
-      nameKo: '몬스터볼',
-      descEn: 'Catches wild Unova Pokémon in battle',
-      descKo: '야생 포켓몬을 잡는 기본 몬스터볼',
+      key: 'capture_cube',
+      icon: sprites.icons.captureCube,
+      nameEn: 'Capture Cube',
+      nameKo: '캡처 큐브',
+      descEn: 'Captures wild Astral Monsters in battle',
+      descKo: '야생 크리처를 포획하는 빛의 캡처 큐브',
       cost: 80,
     },
     {
       key: 'potion',
       icon: sprites.icons.potion,
-      nameEn: 'Potion',
-      nameKo: '상처약',
-      descEn: 'Restores 22 HP to one Pokémon',
-      descKo: '포켓몬의 체력을 22 회복',
+      nameEn: 'Heal Potion',
+      nameKo: '회복 포션',
+      descEn: 'Restores 22 HP to one creature',
+      descKo: '크리처의 체력을 22 회복',
       cost: 60,
     },
     {
       key: 'super_potion',
       icon: sprites.icons.superPotion,
-      nameEn: 'Super Potion',
-      nameKo: '좋은상처약',
-      descEn: 'Restores 50 HP to one Pokémon',
-      descKo: '포켓몬의 체력을 50 회복',
+      nameEn: 'Hi-Potion',
+      nameKo: '고급 회복 포션',
+      descEn: 'Restores 50 HP to one creature',
+      descKo: '크리처의 체력을 50 회복',
       cost: 140,
     },
     {
-      key: 'casteliacone',
-      icon: sprites.icons.casteliacone,
-      nameEn: 'Casteliacone',
-      nameKo: '구름아이스',
-      descEn: "Castelia's specialty! Restores 60 HP",
-      descKo: '구름시티 특산품! 체력을 60 회복',
+      key: 'star_gelato',
+      icon: sprites.icons.starGelato,
+      nameEn: 'Starlight Gelato',
+      nameKo: '별빛 젤라토',
+      descEn: "Starlight Town's specialty! Restores 60 HP",
+      descKo: '별빛마을 특산품! 체력을 60 회복',
       cost: 160,
     },
   ];
 
   return (
-    <div className="absolute inset-0 z-30 bg-black/75 flex items-center justify-center p-4">
-      <div className="gen5-panel w-full max-w-md p-4 text-[#F1F5F9]">
+    <div className="absolute inset-0 z-30 bg-black/75 flex items-center justify-center p-2.5 sm:p-4">
+      <div className="gen5-panel w-full max-w-md max-h-full overflow-y-auto p-3 sm:p-4 text-[#F1F5F9]">
         <div className="flex items-center justify-between pb-3 border-b border-[#3C4A62] mb-3">
           <div>
             <h2 className="font-bold text-base">
-              {lang === 'ko' ? '하나지방 프렌들리숍' : 'Unova Poké Mart'}
+              {lang === 'ko' ? '별빛마을 아이템 상점' : 'Starlight Item Shop'}
             </h2>
             <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
-              {lang === 'ko' ? `소지금: ${coins}원` : `Money: ${coins} P`}
+              {lang === 'ko' ? `소지금: ${coins}G` : `Gold: ${coins} G`}
             </div>
           </div>
           <button
@@ -121,7 +121,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 }}
                 className="gen5-btn bg-[#15803D] text-white font-pixel text-xs px-3 py-1.5 shrink-0 cursor-pointer disabled:opacity-40 tabular-nums"
               >
-                {lang === 'ko' ? `${item.cost}원` : `${item.cost}P`}
+                {`${item.cost}G`}
               </button>
             </div>
           ))}

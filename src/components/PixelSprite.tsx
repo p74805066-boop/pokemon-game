@@ -30,7 +30,7 @@ export const PixelSprite: React.FC<PixelSpriteProps> = ({
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      const pair = sprites.pokemon[speciesId] || sprites.pokemon.snivy;
+      const pair = sprites.monsters[speciesId] || sprites.monsters.leafkit;
       const frame = animate ? Math.floor(t / 240) % 2 : 0;
       const sprite = pair[frame];
 

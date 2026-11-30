@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { retroAudio } from '../game/audio';
 import { getGen5Sprites } from '../game/gen5Sprites';
 import {
@@ -9,25 +9,31 @@ import {
   SPECIES,
   TYPE_COLORS,
 } from '../game/pokedex';
-import { BattleContext, Inventory, Language, PokemonInstance } from '../game/types';
+import { BattleContext, Inventory, Language, MonsterInstance } from '../game/types';
 import { PixelSprite } from './PixelSprite';
 import { PokemonMiniDexCard } from './PokemonMiniDexCard';
 
 interface BattleViewProps {
   lang: Language;
   battle: BattleContext;
-  party: PokemonInstance[];
+  party: MonsterInstance[];
   inventory: Inventory;
   caughtSpecies: Set<string>;
-  onUpdateParty: (nextParty: PokemonInstance[]) => void;
+  onUpdateParty: (nextParty: MonsterInstance[]) => void;
   onUpdateInventory: (nextInv: Inventory) => void;
-  onCatchPokemon: (caught: PokemonInstance) => void;
+  onCatchMonster: (caught: MonsterInstance) => void;
   onBattleEnd: (result: {
     outcome: 'win' | 'caught' | 'run' | 'fainted';
     rewardCoins: number;
-    trainerId?: string;
+    tamerId?: string;
+    isArenaMaster?: boolean;
+    crestNameKo?: string;
+    crestNameEn?: string;
     roamingUid?: string;
   }) => void;
+  inputBridgeRef?: React.MutableRefObject<
+    ((action: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel') => void) | null
+  >;
 }
 
 type BattleMenu = 'ROOT' | 'FIGHT' | 'BAG' | 'PARTY' | 'BUSY';
@@ -40,11 +46,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
   caughtSpecies,
   onUpdateParty,
   onUpdateInventory,
-  onCatchPokemon,
+  onCatchMonster,
   onBattleEnd,
+  inputBridgeRef,
 }) => {
   const sprites = getGen5Sprites();
-  const [enemyTeam, setEnemyTeam] = useState<PokemonInstance[]>(() =>
+  const [enemyTeam, setEnemyTeam] = useState<MonsterInstance[]>(() =>
     battle.enemyTeam.map((m) => ({ ...m }))
   );
   const [enemyIdx, setEnemyIdx] = useState(battle.enemyIndex);
@@ -53,10 +60,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
     return alive >= 0 ? alive : 0;
   });
   const [menu, setMenu] = useState<BattleMenu>('ROOT');
-  const [showMiniDex, setShowMiniDex] = useState<boolean>(false);
+  const [cursorIdx, setCursorIdx] = useState<number>(0);
+  const [showCodexCard, setShowCodexCard] = useState<boolean>(false);
   const [enemyShake, setEnemyShake] = useState(false);
   const [playerShake, setPlayerShake] = useState(false);
-  const [ballState, setBallState] = useState<'none' | 'wobble' | 'caught'>('none');
+  const [cubeState, setCubeState] = useState<'none' | 'wobble' | 'caught'>('none');
 
   const activeEnemy = enemyTeam[enemyIdx];
   const activePlayer = party[activeIdx] || party[0];
@@ -67,8 +75,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   const [message, setMessage] = useState<string>(() => {
     const eName = lang === 'ko' ? enemySpecies.nameKo : enemySpecies.nameEn;
-    if (battle.kind === 'trainer') {
-      const tName = lang === 'ko' ? battle.trainerNameKo : battle.trainerNameEn;
+    if (battle.kind === 'tamer') {
+      const tName = lang === 'ko' ? battle.tamerNameKo : battle.tamerNameEn;
+      if (battle.isArenaMaster) {
+        return lang === 'ko'
+          ? `${tName}이(가) 정식 승부를 걸어왔다! 첫 번째 크리처 ${eName} 등장!`
+          : `${tName} challenges you! Sent out ${eName}!`;
+      }
       return lang === 'ko'
         ? `${tName}이(가) ${eName}을(를) 내보냈다!`
         : `${tName} sent out ${eName}!`;
@@ -80,25 +93,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   useEffect(() => {
     setMenu('ROOT');
-    setShowMiniDex(false);
+    setCursorIdx(0);
+    setShowCodexCard(false);
   }, [battle]);
 
   useEffect(() => {
-    setShowMiniDex(false);
-  }, [enemyIdx]);
+    setCursorIdx(0);
+  }, [menu]);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'i') {
-        retroAudio.playBlip();
-        setShowMiniDex((prev) => !prev);
-      } else if (e.key === 'Escape') {
-        setShowMiniDex(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    setShowCodexCard(false);
+  }, [enemyIdx]);
 
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -110,11 +115,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const calculateDamage = (
-    attacker: PokemonInstance,
-    defender: PokemonInstance,
+    attacker: MonsterInstance,
+    defender: MonsterInstance,
     moveId: string
   ) => {
-    const move = MOVES[moveId] || MOVES.tackle;
+    const move = MOVES[moveId] || MOVES.dash_strike;
     const atkSp = SPECIES[attacker.speciesId];
     const defSp = SPECIES[defender.speciesId];
     const stab = atkSp.type === move.type ? 1.25 : 1;
@@ -129,9 +134,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const runEnemyTurn = async (
-    currentParty: PokemonInstance[],
+    currentParty: MonsterInstance[],
     currentActiveIdx: number,
-    currentEnemy: PokemonInstance
+    currentEnemy: MonsterInstance
   ) => {
     if (currentEnemy.hp <= 0) return;
     const target = currentParty[currentActiveIdx];
@@ -176,13 +181,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
       if (nextAlive >= 0) {
         setMenu('PARTY');
         setMessage(
-          lang === 'ko' ? '다음으로 내보낼 포켓몬을 선택하세요!' : 'Choose your next Pokémon!'
+          lang === 'ko' ? '다음으로 내보낼 크리처를 선택하세요!' : 'Choose your next creature!'
         );
       } else {
         setMessage(
           lang === 'ko'
-            ? '눈앞이 캄캄해졌다! 구름시티 포켓몬센터로 돌아갑니다...'
-            : 'Your team fainted! Returning to Castelia Pokémon Center...'
+            ? '눈앞이 캄캄해졌다! 별빛마을 힐링 스테이션으로 돌아갑니다...'
+            : 'Your party fainted! Returning to Starlight Healing Station...'
         );
         await wait(1100);
         onBattleEnd({ outcome: 'fainted', rewardCoins: 0 });
@@ -242,7 +247,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       setMessage(lang === 'ko' ? `상대 ${eName}은(는) 쓰러졌다!` : `Foe ${eName} fainted!`);
       await wait(650);
 
-      const gainedXp = Math.round(activeEnemy.level * 14 + (battle.kind === 'trainer' ? 12 : 0));
+      const gainedXp = Math.round(activeEnemy.level * 14 + (battle.kind === 'tamer' ? 12 : 0));
       const { updated: leveledMon, leveledUp } = applyLevelUp(updatedParty[activeIdx], gainedXp);
       updatedParty = updatedParty.map((p, i) => (i === activeIdx ? leveledMon : p));
       onUpdateParty(updatedParty);
@@ -281,7 +286,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
       onBattleEnd({
         outcome: 'win',
         rewardCoins: battle.rewardCoins,
-        trainerId: battle.trainerId,
+        tamerId: battle.tamerId,
+        isArenaMaster: battle.isArenaMaster,
+        crestNameKo: battle.crestNameKo,
+        crestNameEn: battle.crestNameEn,
         roamingUid: battle.roamingUid,
       });
       return;
@@ -290,27 +298,27 @@ export const BattleView: React.FC<BattleViewProps> = ({
     await runEnemyTurn(updatedParty, activeIdx, updatedEnemy);
   };
 
-  const handleThrowPokeball = async () => {
-    if (battle.kind === 'trainer') {
+  const handleThrowCaptureCube = async () => {
+    if (battle.kind === 'tamer') {
       setMessage(
         lang === 'ko'
-          ? '트레이너의 포켓몬에게는 몬스터볼을 던질 수 없다!'
-          : "You can't catch another Trainer's Pokémon!"
+          ? '다른 테이머의 크리처에게는 캡처 큐브를 던질 수 없다!'
+          : "You can't capture another Tamer's creature!"
       );
       return;
     }
-    if (inventory.pokeball <= 0) {
-      setMessage(lang === 'ko' ? '몬스터볼이 부족합니다!' : 'No Pokéballs left!');
+    if (inventory.capture_cube <= 0) {
+      setMessage(lang === 'ko' ? '캡처 큐브가 부족합니다!' : 'No Capture Cubes left!');
       return;
     }
 
     setMenu('BUSY');
-    onUpdateInventory({ ...inventory, pokeball: inventory.pokeball - 1 });
+    onUpdateInventory({ ...inventory, capture_cube: inventory.capture_cube - 1 });
     retroAudio.playBallThrow();
-    setBallState('wobble');
+    setCubeState('wobble');
 
     const eName = lang === 'ko' ? enemySpecies.nameKo : enemySpecies.nameEn;
-    setMessage(lang === 'ko' ? `${eName}에게 몬스터볼을 던졌다!` : `Threw a Pokéball at ${eName}!`);
+    setMessage(lang === 'ko' ? `${eName}에게 캡처 큐브를 던졌다!` : `Threw a Capture Cube at ${eName}!`);
     await wait(600);
 
     retroAudio.playBallWobble();
@@ -322,14 +330,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
     const catchChance = Math.min(0.96, enemySpecies.catchRate * 0.6 + hpFactor + 0.2);
 
     if (Math.random() <= catchChance) {
-      setBallState('caught');
+      setCubeState('caught');
       retroAudio.playCatchSuccess();
       setMessage(
         lang === 'ko'
-          ? `신난다! 야생의 ${eName}을(를) 잡았다!`
-          : `Gotcha! ${eName} was caught!`
+          ? `성공! 야생의 ${eName}을(를) 포획했다!`
+          : `Success! Captured ${eName}!`
       );
-      onCatchPokemon({ ...activeEnemy });
+      onCatchMonster({ ...activeEnemy });
       await wait(1200);
       onBattleEnd({
         outcome: 'caught',
@@ -337,10 +345,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
         roamingUid: battle.roamingUid,
       });
     } else {
-      setBallState('none');
+      setCubeState('none');
       setMessage(
         lang === 'ko'
-          ? `앗! ${eName}(이)가 몬스터볼에서 빠져나왔다!`
+          ? `앗! ${eName}(이)가 캡처 큐브에서 빠져나왔다!`
           : `Oh no! ${eName} broke free!`
       );
       await wait(650);
@@ -349,7 +357,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const handleUseHealItem = async (
-    itemKey: 'potion' | 'super_potion' | 'casteliacone',
+    itemKey: 'potion' | 'super_potion' | 'star_gelato',
     amount: number
   ) => {
     if (inventory[itemKey] <= 0) return;
@@ -382,7 +390,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     retroAudio.playBlip();
     setActiveIdx(newIdx);
     const sp = SPECIES[party[newIdx].speciesId];
-    setMessage(lang === 'ko' ? `가랏! ${sp.nameKo}!` : `Go! ${sp.nameEn}!`);
+    setMessage(lang === 'ko' ? `부탁해! ${sp.nameKo}!` : `Go! ${sp.nameEn}!`);
     await wait(550);
     if (wasFainted) {
       setMenu('ROOT');
@@ -392,11 +400,21 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const handleRun = async () => {
-    if (battle.kind === 'trainer') {
+    if (battle.isArenaMaster) {
+      retroAudio.playHit('weak');
       setMessage(
         lang === 'ko'
-          ? '트레이너와의 승부에서는 도망칠 수 없다!'
-          : "Can't run from a Trainer battle!"
+          ? '아레나 마스터와의 공식 승부에서는 절대 도망칠 수 없다!'
+          : "You can't run away from an official Arena Master battle!"
+      );
+      return;
+    }
+    if (battle.kind === 'tamer') {
+      retroAudio.playHit('weak');
+      setMessage(
+        lang === 'ko'
+          ? '테이머와의 승부에서는 도망칠 수 없다!'
+          : "Can't run from a Tamer battle!"
       );
       return;
     }
@@ -407,32 +425,198 @@ export const BattleView: React.FC<BattleViewProps> = ({
     onBattleEnd({ outcome: 'run', rewardCoins: 0 });
   };
 
+  // Unified keyboard + virtual D-pad/A/B battle selection logic
+  const handleBattleInputRef = useRef<
+    (action: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel') => void
+  >(() => {});
+
+  handleBattleInputRef.current = (action) => {
+    if (action === 'cancel') {
+      if (showCodexCard) {
+        retroAudio.playBlip();
+        setShowCodexCard(false);
+        return;
+      }
+      if (menu === 'FIGHT' || menu === 'BAG' || (menu === 'PARTY' && activePlayer.hp > 0)) {
+        retroAudio.playBlip();
+        setMenu('ROOT');
+      }
+      return;
+    }
+
+    if (menu === 'BUSY') return;
+
+    const itemCount =
+      menu === 'ROOT'
+        ? 4
+        : menu === 'FIGHT'
+        ? activePlayer.moves.length + 1
+        : menu === 'BAG'
+        ? 4
+        : party.length + (activePlayer.hp > 0 ? 1 : 0);
+
+    const cols = 2;
+
+    if (action === 'left' || action === 'right' || action === 'up' || action === 'down') {
+      retroAudio.playBlip();
+      setCursorIdx((prev) => {
+        if (action === 'left') return (prev - 1 + itemCount) % itemCount;
+        if (action === 'right') return (prev + 1) % itemCount;
+        if (action === 'up') return (prev - cols + itemCount) % itemCount;
+        return (prev + cols) % itemCount;
+      });
+      return;
+    }
+
+    if (action === 'confirm') {
+      if (menu === 'ROOT') {
+        if (cursorIdx === 0) {
+          retroAudio.playBlip();
+          setMenu('FIGHT');
+        } else if (cursorIdx === 1) {
+          retroAudio.playBlip();
+          setMenu('BAG');
+        } else if (cursorIdx === 2) {
+          retroAudio.playBlip();
+          setMenu('PARTY');
+        } else {
+          handleRun();
+        }
+      } else if (menu === 'FIGHT') {
+        if (cursorIdx < activePlayer.moves.length) {
+          if (activePlayer.moves[cursorIdx].pp > 0) handleUseMove(cursorIdx);
+        } else {
+          retroAudio.playBlip();
+          setMenu('ROOT');
+        }
+      } else if (menu === 'BAG') {
+        if (cursorIdx === 0) {
+          if (battle.kind === 'tamer') {
+            if (inventory.super_potion > 0) handleUseHealItem('super_potion', 50);
+          } else if (inventory.capture_cube > 0) {
+            handleThrowCaptureCube();
+          }
+        } else if (cursorIdx === 1) {
+          if (inventory.potion > 0) handleUseHealItem('potion', 22);
+        } else if (cursorIdx === 2) {
+          if (inventory.star_gelato > 0) handleUseHealItem('star_gelato', 60);
+        } else {
+          retroAudio.playBlip();
+          setMenu('ROOT');
+        }
+      } else if (menu === 'PARTY') {
+        if (cursorIdx < party.length) {
+          const target = party[cursorIdx];
+          if (target && cursorIdx !== activeIdx && target.hp > 0) {
+            handleSwitchParty(cursorIdx);
+          }
+        } else if (activePlayer.hp > 0) {
+          retroAudio.playBlip();
+          setMenu('ROOT');
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (inputBridgeRef) {
+      inputBridgeRef.current = (action) => handleBattleInputRef.current(action);
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 'i') {
+        retroAudio.playBlip();
+        setShowCodexCard((prev) => !prev);
+      } else if (k === 'escape' || k === 'b') {
+        handleBattleInputRef.current('cancel');
+      } else if (k === 'arrowup' || k === 'w') {
+        e.preventDefault();
+        handleBattleInputRef.current('up');
+      } else if (k === 'arrowdown' || k === 's') {
+        e.preventDefault();
+        handleBattleInputRef.current('down');
+      } else if (k === 'arrowleft' || k === 'a') {
+        e.preventDefault();
+        handleBattleInputRef.current('left');
+      } else if (k === 'arrowright' || k === 'd') {
+        e.preventDefault();
+        handleBattleInputRef.current('right');
+      } else if (k === 'enter' || k === ' ') {
+        e.preventDefault();
+        handleBattleInputRef.current('confirm');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (inputBridgeRef) inputBridgeRef.current = null;
+    };
+  }, [inputBridgeRef]);
+
+  const focusRing = (idx: number) =>
+    cursorIdx === idx ? 'ring-2 ring-[#38BDF8] border-[#38BDF8]' : '';
+
   return (
     <div className="relative w-full h-full flex flex-col justify-between overflow-hidden select-none bg-[#10151E]">
-      {/* Gen 5 Castelia Urban Battle Stage */}
+      {/* Battle Stage (Starlight Stadium for Arena Master, Scenic Horizon otherwise) */}
       <div className="relative flex-1 overflow-hidden">
         <div
           className="absolute inset-0"
           style={{
-            background:
-              'linear-gradient(180deg, #1E293B 0%, #334155 40%, #64748B 50%, #7A889C 51%, #4C586B 100%)',
+            background: battle.isArenaMaster
+              ? 'linear-gradient(180deg, #090D18 0%, #162038 38%, #1E293B 50%, #24334C 52%, #0F172A 100%)'
+              : 'linear-gradient(180deg, #1E293B 0%, #334155 40%, #64748B 50%, #7A889C 51%, #4C586B 100%)',
           }}
         />
-        {/* Subtle Castelia City skyline silhouettes in background */}
-        <svg
-          viewBox="0 0 640 120"
-          preserveAspectRatio="none"
-          className="absolute top-[22%] left-0 w-full h-[30%] opacity-40 pointer-events-none"
-        >
-          <rect x="20" y="30" width="55" height="90" fill="#0F172A" />
-          <rect x="90" y="10" width="70" height="110" fill="#1E293B" />
-          <rect x="180" y="40" width="60" height="80" fill="#0F172A" />
-          <rect x="420" y="20" width="75" height="100" fill="#1E293B" />
-          <rect x="515" y="35" width="65" height="85" fill="#0F172A" />
-        </svg>
+        {battle.isArenaMaster ? (
+          <svg
+            viewBox="0 0 640 160"
+            preserveAspectRatio="none"
+            className="absolute top-0 left-0 w-full h-[55%] opacity-55 pointer-events-none"
+          >
+            <polygon points="80,0 160,160 20,160" fill="#38BDF8" opacity="0.16" />
+            <polygon points="320,0 410,160 230,160" fill="#FACC15" opacity="0.18" />
+            <polygon points="560,0 620,160 480,160" fill="#38BDF8" opacity="0.16" />
+            <rect x="0" y="138" width="640" height="4" fill="#FACC15" opacity="0.65" />
+          </svg>
+        ) : (
+          <svg
+            viewBox="0 0 640 120"
+            preserveAspectRatio="none"
+            className="absolute top-[22%] left-0 w-full h-[30%] opacity-40 pointer-events-none"
+          >
+            <rect x="20" y="30" width="55" height="90" fill="#0F172A" />
+            <rect x="90" y="10" width="70" height="110" fill="#1E293B" />
+            <rect x="180" y="40" width="60" height="80" fill="#0F172A" />
+            <rect x="420" y="20" width="75" height="100" fill="#1E293B" />
+            <rect x="515" y="35" width="65" height="85" fill="#0F172A" />
+          </svg>
+        )}
 
-        {/* Enemy Info Box (Gen 5 Dark Carbon Style, Top-Left) */}
-        <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-10 gen5-panel px-3 py-2 w-64 sm:w-72">
+        {/* Arena Master Boss Match Banner (Top-Right) */}
+        {battle.isArenaMaster && (
+          <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 gen5-plaque border-[#FACC15] px-3 py-1.5 flex items-center gap-2">
+            <img
+              src={sprites.icons.arenaCrest}
+              alt={lang === 'ko' ? '청람 배지' : 'Azure Crest'}
+              className="w-4 h-4 pixelated shrink-0"
+            />
+            <div className="text-right">
+              <div className="font-pixel text-[9px] text-[#FACC15] leading-none mb-0.5">
+                ARENA MASTER BOSS
+              </div>
+              <div className="font-bold text-xs text-white flex items-center gap-1.5">
+                <span>{lang === 'ko' ? battle.tamerNameKo : battle.tamerNameEn}</span>
+                <span className="font-pixel text-[9px] text-[#38BDF8] tabular-nums">
+                  ({enemyIdx + 1}/{enemyTeam.length})
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Enemy Info Box (Top-Left) */}
+        <div className="absolute top-2.5 left-2.5 sm:top-4 sm:left-4 z-10 gen5-panel px-2.5 py-1.5 sm:px-3 sm:py-2 w-52 sm:w-72">
           <div className="flex items-center justify-between gap-2 mb-1">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="font-bold text-sm text-white truncate">
@@ -442,7 +626,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 {caughtSpecies.has(activeEnemy.speciesId)
                   ? lang === 'ko'
                     ? '· 포획함'
-                    : '· Caught'
+                    : '· Owned'
                   : lang === 'ko'
                   ? '· 미포획'
                   : '· New'}
@@ -455,14 +639,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
               <button
                 onClick={() => {
                   retroAudio.playBlip();
-                  setShowMiniDex((prev) => !prev);
+                  setShowCodexCard((prev) => !prev);
                 }}
                 className={`gen5-btn font-pixel text-[9px] px-1.5 py-0.5 cursor-pointer ${
-                  showMiniDex
+                  showCodexCard
                     ? 'bg-[#253247] border-[#38BDF8] text-[#38BDF8]'
                     : 'bg-[#19202D] text-[#CBD5E1]'
                 }`}
-                aria-label={lang === 'ko' ? '미니 도감 정보 보기' : 'Toggle Pokédex info'}
+                aria-label={lang === 'ko' ? '몬스터 도감 정보 보기' : 'Toggle Monster Codex info'}
               >
                 {lang === 'ko' ? '도감 [I]' : 'INFO [I]'}
               </button>
@@ -505,34 +689,34 @@ export const BattleView: React.FC<BattleViewProps> = ({
           </div>
         </div>
 
-        {/* Mini-Pokédex Encounter Info Card */}
-        {showMiniDex && (
+        {/* On-Demand Monster Codex Info Card */}
+        {showCodexCard && (
           <div className="absolute top-[102px] sm:top-[106px] left-3 sm:left-4 z-10">
             <PokemonMiniDexCard
               lang={lang}
-              pokemon={activeEnemy}
+              monster={activeEnemy}
               caught={caughtSpecies.has(activeEnemy.speciesId)}
               compact={true}
-              onClose={() => setShowMiniDex(false)}
+              onClose={() => setShowCodexCard(false)}
             />
           </div>
         )}
 
-        {/* Enemy Platform & Gen 5 Animated Sprite */}
-        <div className="absolute top-[20%] right-[10%] sm:right-[14%] flex flex-col items-center">
+        {/* Enemy Platform & Animated Creature Sprite */}
+        <div className="absolute top-[18%] sm:top-[20%] right-[6%] sm:right-[14%] flex flex-col items-center scale-[0.78] sm:scale-100 origin-top-right">
           <div
             className={`relative z-10 transition-transform duration-150 ${
               enemyShake ? 'translate-x-2 -translate-y-1 opacity-75' : ''
             }`}
           >
-            {ballState === 'none' ? (
+            {cubeState === 'none' ? (
               <PixelSprite speciesId={activeEnemy.speciesId} size={108} animate={true} />
             ) : (
               <img
-                src={sprites.icons.pokeball}
-                alt="몬스터볼"
+                src={sprites.icons.captureCube}
+                alt={lang === 'ko' ? '캡처 큐브' : 'Capture Cube'}
                 className={`w-12 h-12 pixelated my-7 ${
-                  ballState === 'wobble' ? 'animate-bounce' : 'brightness-110'
+                  cubeState === 'wobble' ? 'animate-bounce' : 'brightness-125'
                 }`}
               />
             )}
@@ -540,8 +724,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div className="w-40 h-9 -mt-4 bg-[#64748B] border-2 border-[#1E293B] rounded-full shadow-lg" />
         </div>
 
-        {/* Player Platform & Gen 5 Animated Sprite */}
-        <div className="absolute bottom-[6%] left-[8%] sm:left-[12%] flex flex-col items-center">
+        {/* Player Platform & Animated Partner Sprite */}
+        <div className="absolute bottom-[4%] sm:bottom-[6%] left-[4%] sm:left-[12%] flex flex-col items-center scale-[0.76] sm:scale-100 origin-bottom-left">
           <div
             className={`relative z-10 transition-transform duration-150 ${
               playerShake ? '-translate-x-2 translate-y-1 opacity-75' : ''
@@ -552,8 +736,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div className="w-44 h-10 -mt-5 bg-[#475569] border-2 border-[#0F172A] rounded-full shadow-lg" />
         </div>
 
-        {/* Player Info Box (Gen 5 Dark Carbon Style, Bottom-Right) */}
-        <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-10 gen5-panel px-3.5 py-2.5 w-64 sm:w-72">
+        {/* Player Info Box (Bottom-Right) */}
+        <div className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 z-10 gen5-panel px-2.5 py-2 sm:px-3.5 sm:py-2.5 w-52 sm:w-72">
           <div className="flex items-center justify-between gap-2 mb-1">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="font-bold text-sm text-white truncate">
@@ -605,7 +789,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Gen 5 DS Touch-Screen Command Console */}
+      {/* Bottom Retro Command Console */}
       <div className="gen5-panel border-x-0 border-b-0 p-3 grid grid-cols-1 md:grid-cols-12 gap-3 min-h-[140px]">
         <div className="md:col-span-6 gen5-dialogue p-3.5 flex items-center text-sm sm:text-base text-white leading-relaxed">
           <p>{message}</p>
@@ -615,37 +799,51 @@ export const BattleView: React.FC<BattleViewProps> = ({
           {menu === 'ROOT' && (
             <div className="grid grid-cols-2 gap-2 h-full">
               <button
+                onMouseEnter={() => setCursorIdx(0)}
                 onClick={() => {
                   retroAudio.playBlip();
                   setMenu('FIGHT');
                 }}
-                className="gen5-btn bg-[#B91C1C] text-white font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap"
+                className={`gen5-btn bg-[#B91C1C] text-white font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap ${focusRing(0)}`}
               >
                 {lang === 'ko' ? '싸우기' : 'FIGHT'}
               </button>
               <button
+                onMouseEnter={() => setCursorIdx(1)}
                 onClick={() => {
                   retroAudio.playBlip();
                   setMenu('BAG');
                 }}
-                className="gen5-btn bg-[#B45309] text-white font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap"
+                className={`gen5-btn bg-[#B45309] text-white font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap ${focusRing(1)}`}
               >
                 {lang === 'ko' ? '가방' : 'BAG'}
               </button>
               <button
+                onMouseEnter={() => setCursorIdx(2)}
                 onClick={() => {
                   retroAudio.playBlip();
                   setMenu('PARTY');
                 }}
-                className="gen5-btn bg-[#15803D] text-white font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap"
+                className={`gen5-btn bg-[#15803D] text-white font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap ${focusRing(2)}`}
               >
-                {lang === 'ko' ? '포켓몬 교체' : 'POKéMON'}
+                {lang === 'ko' ? '크리처 교체' : 'PARTY'}
               </button>
               <button
+                onMouseEnter={() => setCursorIdx(3)}
                 onClick={handleRun}
-                className="gen5-btn bg-[#1D4ED8] text-white font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap"
+                className={`gen5-btn font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap ${
+                  battle.isArenaMaster
+                    ? 'bg-[#263042] text-[#94A3B8]'
+                    : 'bg-[#1D4ED8] text-white'
+                } ${focusRing(3)}`}
               >
-                {lang === 'ko' ? '도망치기' : 'RUN'}
+                {battle.isArenaMaster
+                  ? lang === 'ko'
+                    ? '도망 불가'
+                    : 'NO RUN'
+                  : lang === 'ko'
+                  ? '도망치기'
+                  : 'RUN'}
               </button>
             </div>
           )}
@@ -659,8 +857,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   <button
                     key={mInst.moveId}
                     disabled={mInst.pp <= 0}
+                    onMouseEnter={() => setCursorIdx(i)}
                     onClick={() => handleUseMove(i)}
-                    className="gen5-btn bg-[#232B3A] text-left px-2.5 py-2 text-white cursor-pointer disabled:opacity-40"
+                    className={`gen5-btn bg-[#232B3A] text-left px-2.5 py-2 text-white cursor-pointer disabled:opacity-40 ${focusRing(i)}`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-bold text-xs sm:text-sm truncate">
@@ -680,8 +879,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 );
               })}
               <button
+                onMouseEnter={() => setCursorIdx(activePlayer.moves.length)}
                 onClick={() => setMenu('ROOT')}
-                className="gen5-btn bg-[#161B24] text-[#CBD5E1] font-bold text-xs py-2 px-3 cursor-pointer"
+                className={`gen5-btn bg-[#161B24] text-[#CBD5E1] font-bold text-xs py-2 px-3 cursor-pointer ${focusRing(activePlayer.moves.length)}`}
               >
                 {lang === 'ko' ? '← 뒤로' : '← BACK'}
               </button>
@@ -690,38 +890,63 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
           {menu === 'BAG' && (
             <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={handleThrowPokeball}
-                disabled={inventory.pokeball <= 0 || battle.kind === 'trainer'}
-                className="gen5-btn bg-[#232B3A] text-white px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer disabled:opacity-45"
-              >
-                <img
-                  src={sprites.icons.pokeball}
-                  alt={lang === 'ko' ? '몬스터볼' : 'Pokeball'}
-                  className="w-6 h-6 pixelated shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="font-bold text-xs truncate">
-                    {lang === 'ko' ? '몬스터볼' : 'Pokéball'}
+              {battle.kind === 'tamer' ? (
+                <button
+                  onMouseEnter={() => setCursorIdx(0)}
+                  onClick={() => handleUseHealItem('super_potion', 50)}
+                  disabled={inventory.super_potion <= 0}
+                  className={`gen5-btn bg-[#232B3A] text-white px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer disabled:opacity-45 ${focusRing(0)}`}
+                >
+                  <img
+                    src={sprites.icons.superPotion}
+                    alt={lang === 'ko' ? '고급 회복 포션' : 'Hi-Potion'}
+                    className="w-6 h-6 pixelated shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-bold text-xs truncate">
+                      {lang === 'ko' ? '고급 포션 (+50)' : 'Hi-Potion (+50)'}
+                    </div>
+                    <div className="font-pixel text-[10px] text-[#38BDF8] tabular-nums">
+                      {lang === 'ko' ? `${inventory.super_potion}개` : `x${inventory.super_potion}`}
+                    </div>
                   </div>
-                  <div className="font-pixel text-[10px] text-[#38BDF8] tabular-nums">
-                    {lang === 'ko' ? `${inventory.pokeball}개` : `x${inventory.pokeball}`}
+                </button>
+              ) : (
+                <button
+                  onMouseEnter={() => setCursorIdx(0)}
+                  onClick={handleThrowCaptureCube}
+                  disabled={inventory.capture_cube <= 0}
+                  className={`gen5-btn bg-[#232B3A] text-white px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer disabled:opacity-45 ${focusRing(0)}`}
+                >
+                  <img
+                    src={sprites.icons.captureCube}
+                    alt={lang === 'ko' ? '캡처 큐브' : 'Capture Cube'}
+                    className="w-6 h-6 pixelated shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-bold text-xs truncate">
+                      {lang === 'ko' ? '캡처 큐브' : 'Capture Cube'}
+                    </div>
+                    <div className="font-pixel text-[10px] text-[#38BDF8] tabular-nums">
+                      {lang === 'ko' ? `${inventory.capture_cube}개` : `x${inventory.capture_cube}`}
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+              )}
               <button
+                onMouseEnter={() => setCursorIdx(1)}
                 onClick={() => handleUseHealItem('potion', 22)}
                 disabled={inventory.potion <= 0}
-                className="gen5-btn bg-[#232B3A] text-white px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer disabled:opacity-45"
+                className={`gen5-btn bg-[#232B3A] text-white px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer disabled:opacity-45 ${focusRing(1)}`}
               >
                 <img
                   src={sprites.icons.potion}
-                  alt={lang === 'ko' ? '상처약' : 'Potion'}
+                  alt={lang === 'ko' ? '회복 포션' : 'Heal Potion'}
                   className="w-6 h-6 pixelated shrink-0"
                 />
                 <div className="min-w-0">
                   <div className="font-bold text-xs truncate">
-                    {lang === 'ko' ? '상처약 (+22)' : 'Potion (+22)'}
+                    {lang === 'ko' ? '회복 포션 (+22)' : 'Heal Potion (+22)'}
                   </div>
                   <div className="font-pixel text-[10px] text-[#38BDF8] tabular-nums">
                     {lang === 'ko' ? `${inventory.potion}개` : `x${inventory.potion}`}
@@ -729,27 +954,29 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 </div>
               </button>
               <button
-                onClick={() => handleUseHealItem('casteliacone', 60)}
-                disabled={inventory.casteliacone <= 0}
-                className="gen5-btn bg-[#232B3A] text-white px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer disabled:opacity-45"
+                onMouseEnter={() => setCursorIdx(2)}
+                onClick={() => handleUseHealItem('star_gelato', 60)}
+                disabled={inventory.star_gelato <= 0}
+                className={`gen5-btn bg-[#232B3A] text-white px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer disabled:opacity-45 ${focusRing(2)}`}
               >
                 <img
-                  src={sprites.icons.casteliacone}
-                  alt={lang === 'ko' ? '구름아이스' : 'Casteliacone'}
+                  src={sprites.icons.starGelato}
+                  alt={lang === 'ko' ? '별빛 젤라토' : 'Starlight Gelato'}
                   className="w-6 h-6 pixelated shrink-0"
                 />
                 <div className="min-w-0">
                   <div className="font-bold text-xs truncate">
-                    {lang === 'ko' ? '구름아이스 (+60)' : 'Casteliacone (+60)'}
+                    {lang === 'ko' ? '별빛 젤라토 (+60)' : 'Star Gelato (+60)'}
                   </div>
                   <div className="font-pixel text-[10px] text-[#38BDF8] tabular-nums">
-                    {lang === 'ko' ? `${inventory.casteliacone}개` : `x${inventory.casteliacone}`}
+                    {lang === 'ko' ? `${inventory.star_gelato}개` : `x${inventory.star_gelato}`}
                   </div>
                 </div>
               </button>
               <button
+                onMouseEnter={() => setCursorIdx(3)}
                 onClick={() => setMenu('ROOT')}
-                className="gen5-btn bg-[#161B24] text-[#CBD5E1] font-bold text-xs py-2 px-3 cursor-pointer"
+                className={`gen5-btn bg-[#161B24] text-[#CBD5E1] font-bold text-xs py-2 px-3 cursor-pointer ${focusRing(3)}`}
               >
                 {lang === 'ko' ? '← 뒤로' : '← BACK'}
               </button>
@@ -765,8 +992,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   <button
                     key={mon.uid}
                     disabled={isCurrent || mon.hp <= 0}
+                    onMouseEnter={() => setCursorIdx(idx)}
                     onClick={() => handleSwitchParty(idx)}
-                    className="gen5-btn bg-[#232B3A] text-white px-2 py-1.5 text-left cursor-pointer disabled:opacity-45"
+                    className={`gen5-btn bg-[#232B3A] text-white px-2 py-1.5 text-left cursor-pointer disabled:opacity-45 ${focusRing(idx)}`}
                   >
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span className="truncate">{lang === 'ko' ? sp.nameKo : sp.nameEn}</span>
@@ -780,8 +1008,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
               })}
               {activePlayer.hp > 0 && (
                 <button
+                  onMouseEnter={() => setCursorIdx(party.length)}
                   onClick={() => setMenu('ROOT')}
-                  className="gen5-btn bg-[#161B24] text-[#CBD5E1] font-bold text-xs py-1.5 px-2 cursor-pointer"
+                  className={`gen5-btn bg-[#161B24] text-[#CBD5E1] font-bold text-xs py-1.5 px-2 cursor-pointer ${focusRing(party.length)}`}
                 >
                   {lang === 'ko' ? '← 뒤로' : '← BACK'}
                 </button>

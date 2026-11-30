@@ -122,6 +122,23 @@ class RetroAudioEngine {
     this.playTone(587.33, 0.08, 'square', 0.07, 0);
     this.playTone(880, 0.16, 'square', 0.08, 0.08);
   }
+
+  playVictoryFanfare() {
+    // Celebratory Arena Crest / Hall of Legends chiptune fanfare
+    const melody = [
+      { f: 523.25, t: 0.0, d: 0.11 },
+      { f: 659.25, t: 0.11, d: 0.11 },
+      { f: 783.99, t: 0.22, d: 0.11 },
+      { f: 1046.5, t: 0.34, d: 0.22 },
+      { f: 880.0, t: 0.58, d: 0.12 },
+      { f: 987.77, t: 0.72, d: 0.12 },
+      { f: 1046.5, t: 0.86, d: 0.45 },
+    ];
+    melody.forEach((n) => {
+      this.playTone(n.f, n.d, 'square', 0.08, n.t);
+      this.playTone(n.f / 2, n.d, 'triangle', 0.06, n.t);
+    });
+  }
 }
 
 export const retroAudio = new RetroAudioEngine();

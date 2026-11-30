@@ -5,7 +5,8 @@ export type GameScreenState =
   | 'OVERWORLD'
   | 'BATTLE'
   | 'MENU_MODAL'
-  | 'SHOP_MODAL';
+  | 'SHOP_MODAL'
+  | 'GAME_CLEAR';
 
 export type Direction = 'down' | 'up' | 'left' | 'right';
 
@@ -52,7 +53,7 @@ export interface SpeciesData {
   descKo: string;
 }
 
-export interface PokemonInstance {
+export interface MonsterInstance {
   uid: string;
   speciesId: string;
   level: number;
@@ -79,17 +80,17 @@ export type TileKind =
   | 'planter'
   | 'bench'
   | 'lamp'
-  | 'floor_center'
-  | 'wall_center'
+  | 'floor_station'
+  | 'wall_station'
   | 'heal_pad'
   | 'exit_mat'
-  | 'floor_mart'
-  | 'wall_mart'
+  | 'floor_shop'
+  | 'wall_shop'
   | 'floor_wood'
   | 'wall_house'
   | 'counter'
-  | 'pc_terminal'
-  | 'mart_shelf'
+  | 'terminal'
+  | 'shop_shelf'
   | 'bookshelf'
   | 'bed'
   | 'table'
@@ -97,6 +98,11 @@ export type TileKind =
   | 'sofa'
   | 'indoor_plant'
   | 'rug'
+  | 'arena_floor'
+  | 'arena_court'
+  | 'arena_wall'
+  | 'arena_pillar'
+  | 'arena_statue'
   | 'cave_floor'
   | 'cave_wall'
   | 'cave_crystal'
@@ -104,11 +110,13 @@ export type TileKind =
 
 export type MapId =
   | 'plaza'
-  | 'pokecenter'
-  | 'pokemart'
+  | 'healstation'
+  | 'itemshop'
   | 'house'
   | 'cafe'
   | 'route1'
+  | 'azure'
+  | 'arena'
   | 'cave';
 
 export interface PortalTransition {
@@ -126,7 +134,13 @@ export interface PortalTransition {
 
 export interface BuildingFootprint {
   id: string;
-  kind: 'pokecenter' | 'pokemart' | 'residential_house' | 'castelia_tower' | 'cafe_boutique';
+  kind:
+    | 'healstation'
+    | 'itemshop'
+    | 'residential_house'
+    | 'city_tower'
+    | 'cafe_boutique'
+    | 'astral_arena';
   x: number;
   y: number;
   w: number;
@@ -139,7 +153,16 @@ export interface BuildingFootprint {
 
 export interface NpcEntity {
   id: string;
-  sprite: 'cheren' | 'bianca' | 'nurse' | 'barista' | 'clerk' | 'hilda' | 'citizen' | 'elder';
+  sprite:
+    | 'doyun'
+    | 'sora'
+    | 'medic'
+    | 'barista'
+    | 'clerk'
+    | 'yuna'
+    | 'citizen'
+    | 'elder'
+    | 'arena_master';
   x: number;
   y: number;
   dir: Direction;
@@ -147,8 +170,11 @@ export interface NpcEntity {
   nameKo: string;
   dialogueEn: string[];
   dialogueKo: string[];
-  isTrainer?: boolean;
-  trainerTeam?: { speciesId: string; level: number }[];
+  isTamer?: boolean;
+  isArenaMaster?: boolean;
+  crestNameKo?: string;
+  crestNameEn?: string;
+  tamerTeam?: { speciesId: string; level: number }[];
   rewardCoins?: number;
   isHealer?: boolean;
   isShopkeeper?: boolean;
@@ -157,7 +183,7 @@ export interface NpcEntity {
 
 export interface PickupEntity {
   id: string;
-  kind: 'pokeball_item' | 'sign' | 'pc';
+  kind: 'cube_item' | 'sign' | 'terminal';
   x: number;
   y: number;
   itemId?: keyof Inventory;
@@ -182,10 +208,10 @@ export interface RoamingWild {
 }
 
 export interface Inventory {
-  pokeball: number;
+  capture_cube: number;
   potion: number;
   super_potion: number;
-  casteliacone: number;
+  star_gelato: number;
 }
 
 export interface EncounterConfig {
@@ -196,13 +222,15 @@ export interface EncounterConfig {
 }
 
 export interface BattleContext {
-  kind: 'wild' | 'trainer';
-  trainerId?: string;
-  trainerNameEn?: string;
-  trainerNameKo?: string;
-  enemyTeam: PokemonInstance[];
+  kind: 'wild' | 'tamer';
+  isArenaMaster?: boolean;
+  crestNameKo?: string;
+  crestNameEn?: string;
+  tamerId?: string;
+  tamerNameEn?: string;
+  tamerNameKo?: string;
+  enemyTeam: MonsterInstance[];
   enemyIndex: number;
   roamingUid?: string;
   rewardCoins: number;
 }
-

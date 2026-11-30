@@ -32,14 +32,15 @@ export interface GameMap {
 }
 
 export const INDOOR_MAP_IDS: ReadonlySet<MapId> = new Set<MapId>([
-  'pokecenter',
-  'pokemart',
+  'healstation',
+  'itemshop',
   'house',
   'cafe',
+  'arena',
 ]);
 
-// 1. Castelia City - Central Plaza (34x24)
-function buildCasteliaPlazaTiles(): TileKind[][] {
+// 1. Starlight Town - Central Plaza (34x24)
+function buildStarlightPlazaTiles(): TileKind[][] {
   const W = 34;
   const H = 24;
   const grid: TileKind[][] = Array.from({ length: H }, () =>
@@ -66,7 +67,7 @@ function buildCasteliaPlazaTiles(): TileKind[][] {
     set(W - 1, y, 'tree');
   }
 
-  // Southern Harbor Pier overlook
+  // Southern Starlight Harbor Pier
   rect(0, 21, W - 1, 23, 'water');
   rect(1, 20, W - 2, 20, 'plaza_border');
   rect(14, 20, 18, 22, 'plaza_mosaic');
@@ -75,7 +76,7 @@ function buildCasteliaPlazaTiles(): TileKind[][] {
   rect(11, 8, 20, 15, 'plaza_mosaic');
   rect(14, 10, 16, 12, 'fountain_basin');
 
-  // Grand boulevards extending to West Gate (Route 1) & East Gate (Clockwork Cave)
+  // Grand boulevards extending to West Gate (Breezy Meadow Trail) & East Gate (Crystal Cavern)
   rect(14, 6, 16, 8, 'plaza_mosaic');
   rect(14, 15, 16, 19, 'plaza_mosaic');
   rect(1, 11, 11, 12, 'plaza_mosaic');
@@ -93,7 +94,7 @@ function buildCasteliaPlazaTiles(): TileKind[][] {
   set(33, 11, 'portal_gate');
   set(33, 12, 'portal_gate');
 
-  // Castelia Park Sanctuary (South-East)
+  // Starlight Park Sanctuary (South-East)
   rect(23, 13, 32, 19, 'grass');
   rect(25, 14, 29, 17, 'tall_grass');
   set(23, 13, 'tree');
@@ -132,20 +133,20 @@ function buildCasteliaPlazaTiles(): TileKind[][] {
   return grid;
 }
 
-// 2. Pokemon Center Interior (13x10)
-function buildPokeCenterInterior(): TileKind[][] {
+// 2. Healing Station Interior (13x10)
+function buildHealStationInterior(): TileKind[][] {
   const W = 13;
   const H = 10;
   const grid: TileKind[][] = Array.from({ length: H }, (_, y) =>
     Array.from({ length: W }, (_, x) => {
       if (y === 0 || y === 1 || x === 0 || x === W - 1 || y === H - 1) {
-        return 'wall_center' as TileKind;
+        return 'wall_station' as TileKind;
       }
-      return 'floor_center' as TileKind;
+      return 'floor_station' as TileKind;
     })
   );
 
-  // Healing counter & Pokéball recovery pad
+  // Healing counter & emerald recovery pad
   for (let x = 4; x <= 8; x++) {
     grid[3][x] = 'counter';
   }
@@ -158,8 +159,8 @@ function buildPokeCenterInterior(): TileKind[][] {
     }
   }
 
-  // PC terminal, bookshelf, plants, and cozy waiting lounge
-  grid[2][10] = 'pc_terminal';
+  // Explorer terminal, bookshelf, plants, waiting lounge
+  grid[2][10] = 'terminal';
   grid[2][2] = 'bookshelf';
   grid[2][1] = 'indoor_plant';
   grid[2][11] = 'indoor_plant';
@@ -174,51 +175,47 @@ function buildPokeCenterInterior(): TileKind[][] {
   return grid;
 }
 
-// 3. Poké Mart Interior (13x10)
-function buildPokeMartInterior(): TileKind[][] {
+// 3. Item Shop Interior (13x10)
+function buildItemShopInterior(): TileKind[][] {
   const W = 13;
   const H = 10;
   const grid: TileKind[][] = Array.from({ length: H }, (_, y) =>
     Array.from({ length: W }, (_, x) => {
       if (y === 0 || y === 1 || x === 0 || x === W - 1 || y === H - 1) {
-        return 'wall_mart' as TileKind;
+        return 'wall_shop' as TileKind;
       }
-      return 'floor_mart' as TileKind;
+      return 'floor_shop' as TileKind;
     })
   );
 
-  // L-shaped checkout counter on left side
   for (let y = 2; y <= 5; y++) {
     grid[y][3] = 'counter';
   }
   grid[5][1] = 'counter';
   grid[5][2] = 'counter';
 
-  // Stocked merchandise display shelves
-  grid[3][6] = 'mart_shelf';
-  grid[3][7] = 'mart_shelf';
-  grid[4][6] = 'mart_shelf';
-  grid[4][7] = 'mart_shelf';
+  grid[3][6] = 'shop_shelf';
+  grid[3][7] = 'shop_shelf';
+  grid[4][6] = 'shop_shelf';
+  grid[4][7] = 'shop_shelf';
 
-  grid[3][9] = 'mart_shelf';
-  grid[3][10] = 'mart_shelf';
-  grid[4][9] = 'mart_shelf';
-  grid[4][10] = 'mart_shelf';
+  grid[3][9] = 'shop_shelf';
+  grid[3][10] = 'shop_shelf';
+  grid[4][9] = 'shop_shelf';
+  grid[4][10] = 'shop_shelf';
 
-  grid[6][9] = 'mart_shelf';
-  grid[6][10] = 'mart_shelf';
+  grid[6][9] = 'shop_shelf';
+  grid[6][10] = 'shop_shelf';
 
-  // Decorative plants
   grid[2][11] = 'indoor_plant';
   grid[7][1] = 'indoor_plant';
 
-  // Bottom exit mat
   grid[8][6] = 'exit_mat';
   grid[9][6] = 'exit_mat';
   return grid;
 }
 
-// 4. Residential House Interior (13x10)
+// 4. Tamer's House Interior (13x10)
 function buildHouseInterior(): TileKind[][] {
   const W = 13;
   const H = 10;
@@ -231,14 +228,12 @@ function buildHouseInterior(): TileKind[][] {
     })
   );
 
-  // Warm central woven rug
   for (let y = 4; y <= 6; y++) {
     for (let x = 4; x <= 8; x++) {
       grid[y][x] = 'rug';
     }
   }
 
-  // Cozy home furniture
   grid[2][1] = 'bed';
   grid[3][1] = 'bed';
   grid[2][3] = 'bookshelf';
@@ -250,13 +245,12 @@ function buildHouseInterior(): TileKind[][] {
   grid[2][11] = 'indoor_plant';
   grid[7][1] = 'indoor_plant';
 
-  // Bottom exit mat
   grid[8][6] = 'exit_mat';
   grid[9][6] = 'exit_mat';
   return grid;
 }
 
-// 5. Café Sonata Interior (13x10)
+// 5. Starlight Café Interior (13x10)
 function buildCafeInterior(): TileKind[][] {
   const W = 13;
   const H = 10;
@@ -269,19 +263,16 @@ function buildCafeInterior(): TileKind[][] {
     })
   );
 
-  // Espresso & Casteliacone counter
   for (let x = 4; x <= 8; x++) {
     grid[3][x] = 'counter';
   }
 
-  // Center carpet runner
   for (let y = 5; y <= 6; y++) {
     for (let x = 5; x <= 7; x++) {
       grid[y][x] = 'rug';
     }
   }
 
-  // Café tables, booths, menu bookshelf & greenery
   grid[2][2] = 'bookshelf';
   grid[5][2] = 'sofa';
   grid[5][3] = 'table';
@@ -292,13 +283,12 @@ function buildCafeInterior(): TileKind[][] {
   grid[7][1] = 'indoor_plant';
   grid[7][11] = 'indoor_plant';
 
-  // Bottom exit mat
   grid[8][6] = 'exit_mat';
   grid[9][6] = 'exit_mat';
   return grid;
 }
 
-// 6. Unova Route 1 - Green Meadows (26x18)
+// 6. Breezy Meadow Trail (26x18)
 function buildRoute1Tiles(): TileKind[][] {
   const W = 26;
   const H = 18;
@@ -326,10 +316,10 @@ function buildRoute1Tiles(): TileKind[][] {
     set(W - 1, y, 'tree');
   }
 
-  // Winding dirt path from East Gate (Castelia Plaza) to West Meadow
+  // Winding dirt trail connecting Starlight Town (East) to Azure City (West)
   rect(14, 9, 24, 10, 'path_dirt');
   rect(13, 6, 15, 10, 'path_dirt');
-  rect(5, 6, 14, 7, 'path_dirt');
+  rect(1, 6, 14, 7, 'path_dirt');
   rect(5, 7, 6, 13, 'path_dirt');
   rect(6, 12, 12, 13, 'path_dirt');
 
@@ -342,18 +332,126 @@ function buildRoute1Tiles(): TileKind[][] {
   // Scenic pond
   rect(8, 2, 12, 4, 'water');
 
-  // Lamps
   set(23, 8, 'lamp');
   set(12, 5, 'lamp');
+  set(2, 5, 'lamp');
 
-  // East Portal Gate back to Castelia Plaza
+  // East Portal Gate back to Starlight Town
   set(25, 9, 'portal_gate');
   set(25, 10, 'portal_gate');
+
+  // West Portal Gate forward to Azure City
+  set(0, 6, 'portal_gate');
+  set(0, 7, 'portal_gate');
 
   return grid;
 }
 
-// 7. Clockwork Cave - Crystal Cavern (22x16)
+// 7. Azure City - Astral Plaza (26x20, Second Town with Grand Astral Arena)
+function buildAzureCityTiles(): TileKind[][] {
+  const W = 26;
+  const H = 20;
+  const grid: TileKind[][] = Array.from({ length: H }, () =>
+    Array.from({ length: W }, () => 'plaza_stone' as TileKind)
+  );
+  const set = (x: number, y: number, t: TileKind) => {
+    if (x >= 0 && x < W && y >= 0 && y < H) grid[y][x] = t;
+  };
+  const rect = (x1: number, y1: number, x2: number, y2: number, t: TileKind) => {
+    for (let y = y1; y <= y2; y++) {
+      for (let x = x1; x <= x2; x++) set(x, y, t);
+    }
+  };
+
+  for (let x = 0; x < W; x++) {
+    set(x, 0, 'plaza_border');
+    set(x, 1, 'plaza_border');
+  }
+  for (let y = 0; y < H; y++) {
+    set(0, y, 'tree');
+    set(W - 1, y, 'tree');
+  }
+
+  // Southern canal overlook
+  rect(0, 17, W - 1, 19, 'water');
+  rect(1, 16, W - 2, 16, 'plaza_border');
+
+  // Grand mosaic boulevards leading straight to the Astral Arena
+  rect(3, 10, 24, 11, 'plaza_mosaic');
+  rect(11, 7, 13, 15, 'plaza_mosaic');
+
+  // Scenic pocket parks
+  rect(2, 13, 7, 15, 'grass');
+  rect(18, 13, 23, 15, 'grass');
+  set(2, 15, 'tree');
+  set(23, 15, 'tree');
+
+  // Guardian Star Statues flanking the Arena entrance
+  set(10, 7, 'arena_statue');
+  set(14, 7, 'arena_statue');
+
+  set(8, 9, 'lamp');
+  set(16, 9, 'lamp');
+  set(8, 12, 'lamp');
+  set(16, 12, 'lamp');
+  set(23, 9, 'lamp');
+  set(23, 12, 'lamp');
+  set(9, 14, 'planter');
+  set(15, 14, 'planter');
+  set(7, 13, 'bench');
+  set(17, 13, 'bench');
+
+  // East Portal Gate back to Breezy Meadow Trail
+  set(25, 10, 'portal_gate');
+  set(25, 11, 'portal_gate');
+
+  return grid;
+}
+
+// 8. Azure City - Astral Arena Interior (15x14, Dramatic Battle Court)
+function buildArenaInteriorTiles(): TileKind[][] {
+  const W = 15;
+  const H = 14;
+  const grid: TileKind[][] = Array.from({ length: H }, (_, y) =>
+    Array.from({ length: W }, (_, x) => {
+      if (y === 0 || y === 1 || x === 0 || x === W - 1 || y === H - 1) {
+        return 'arena_wall' as TileKind;
+      }
+      return 'arena_floor' as TileKind;
+    })
+  );
+
+  for (let y = 3; y <= 7; y++) {
+    for (let x = 4; x <= 10; x++) {
+      grid[y][x] = 'arena_court';
+    }
+  }
+  for (let y = 8; y <= 11; y++) {
+    for (let x = 6; x <= 8; x++) {
+      grid[y][x] = 'arena_court';
+    }
+  }
+  grid[2][6] = 'arena_court';
+  grid[2][7] = 'arena_court';
+  grid[2][8] = 'arena_court';
+
+  grid[3][3] = 'arena_pillar';
+  grid[3][11] = 'arena_pillar';
+  grid[6][3] = 'arena_pillar';
+  grid[6][11] = 'arena_pillar';
+  grid[9][3] = 'arena_pillar';
+  grid[9][11] = 'arena_pillar';
+
+  grid[11][5] = 'arena_statue';
+  grid[11][9] = 'arena_statue';
+
+  grid[12][7] = 'exit_mat';
+  grid[13][7] = 'exit_mat';
+
+  return grid;
+}
+
+// 9. Crystal Cavern - Starlight Rift (22x16)
 function buildCaveTiles(): TileKind[][] {
   const W = 22;
   const H = 16;
@@ -397,7 +495,7 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
     id: 'plaza',
     width: 34,
     height: 24,
-    tiles: buildCasteliaPlazaTiles(),
+    tiles: buildStarlightPlazaTiles(),
     fountainPos: { x: 14, y: 10, w: 3, h: 3 },
     encounterConfig: {
       safeTileRate: 0,
@@ -407,19 +505,19 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
     },
     buildings: [
       {
-        id: 'castelia_pokemart',
-        kind: 'pokemart',
+        id: 'starlight_shop',
+        kind: 'itemshop',
         x: 3,
         y: 2,
         w: 5,
         h: 4,
         doorX: 5,
         doorY: 6,
-        labelEn: 'Poké Mart',
-        labelKo: '프렌들리숍',
+        labelEn: 'Item Shop',
+        labelKo: '아이템 상점',
       },
       {
-        id: 'castelia_cafe',
+        id: 'starlight_cafe',
         kind: 'cafe_boutique',
         x: 11,
         y: 2,
@@ -427,23 +525,23 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         h: 4,
         doorX: 13,
         doorY: 6,
-        labelEn: 'Café Sonata',
-        labelKo: '카페 소나타',
+        labelEn: 'Starlight Café',
+        labelKo: '별빛 카페',
       },
       {
-        id: 'castelia_pokecenter',
-        kind: 'pokecenter',
+        id: 'starlight_healstation',
+        kind: 'healstation',
         x: 22,
         y: 2,
         w: 5,
         h: 4,
         doorX: 24,
         doorY: 6,
-        labelEn: 'Pokémon Center',
-        labelKo: '포켓몬센터',
+        labelEn: 'Healing Station',
+        labelKo: '힐링 스테이션',
       },
       {
-        id: 'castelia_house',
+        id: 'starlight_house',
         kind: 'residential_house',
         x: 3,
         y: 14,
@@ -451,8 +549,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         h: 4,
         doorX: 5,
         doorY: 18,
-        labelEn: "Trainer's House",
-        labelKo: '트레이너의 집',
+        labelEn: "Tamer's House",
+        labelKo: '테이머의 집',
       },
     ],
     portals: [
@@ -464,8 +562,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 9,
         targetDir: 'left',
         arrowDir: 'left',
-        labelKo: '하나 1번 도로',
-        labelEn: 'Unova Route 1',
+        labelKo: '산들바람 들판길',
+        labelEn: 'Breezy Meadow Trail',
       },
       {
         x: 0,
@@ -475,8 +573,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 10,
         targetDir: 'left',
         arrowDir: 'left',
-        labelKo: '하나 1번 도로',
-        labelEn: 'Unova Route 1',
+        labelKo: '산들바람 들판길',
+        labelEn: 'Breezy Meadow Trail',
       },
       {
         x: 33,
@@ -486,8 +584,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 9,
         targetDir: 'right',
         arrowDir: 'right',
-        labelKo: '태엽 동굴',
-        labelEn: 'Clockwork Cave',
+        labelKo: '수정 동굴',
+        labelEn: 'Crystal Cavern',
       },
       {
         x: 33,
@@ -497,19 +595,19 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 10,
         targetDir: 'right',
         arrowDir: 'right',
-        labelKo: '태엽 동굴',
-        labelEn: 'Clockwork Cave',
+        labelKo: '수정 동굴',
+        labelEn: 'Crystal Cavern',
       },
       {
         x: 5,
         y: 5,
-        targetMap: 'pokemart',
+        targetMap: 'itemshop',
         targetX: 6,
         targetY: 7,
         targetDir: 'up',
         arrowDir: 'up',
-        labelKo: '프렌들리숍',
-        labelEn: 'Poké Mart',
+        labelKo: '아이템 상점',
+        labelEn: 'Item Shop',
         isDoor: true,
       },
       {
@@ -520,20 +618,20 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 7,
         targetDir: 'up',
         arrowDir: 'up',
-        labelKo: '카페 소나타',
-        labelEn: 'Café Sonata',
+        labelKo: '별빛 카페',
+        labelEn: 'Starlight Café',
         isDoor: true,
       },
       {
         x: 24,
         y: 5,
-        targetMap: 'pokecenter',
+        targetMap: 'healstation',
         targetX: 6,
         targetY: 7,
         targetDir: 'up',
         arrowDir: 'up',
-        labelKo: '포켓몬센터',
-        labelEn: 'Pokémon Center',
+        labelKo: '힐링 스테이션',
+        labelEn: 'Healing Station',
         isDoor: true,
       },
       {
@@ -544,50 +642,50 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 7,
         targetDir: 'up',
         arrowDir: 'up',
-        labelKo: '트레이너의 집',
-        labelEn: "Trainer's House",
+        labelKo: '테이머의 집',
+        labelEn: "Tamer's House",
         isDoor: true,
       },
     ],
     npcs: [
       {
-        id: 'rival_cheren',
-        sprite: 'cheren',
+        id: 'rival_doyun',
+        sprite: 'doyun',
         x: 18,
         y: 12,
         dir: 'left',
-        nameEn: 'Cheren',
-        nameKo: '체렌',
-        isTrainer: true,
-        trainerTeam: [
-          { speciesId: 'purrloin', level: 5 },
-          { speciesId: 'pidove', level: 6 },
+        nameEn: 'Rival Doyun',
+        nameKo: '라이벌 도윤',
+        isTamer: true,
+        tamerTeam: [
+          { speciesId: 'shadowkit', level: 5 },
+          { speciesId: 'zephywing', level: 6 },
         ],
         rewardCoins: 350,
         dialogueEn: [
-          'Welcome to Castelia City Central Plaza! Your partner looks ready for action.',
+          'Welcome to Starlight Town Central Plaza! Your Astral Monster partner looks full of energy.',
           "Let's test how strong our teams have grown right here by the fountain!",
         ],
         dialogueKo: [
-          '구름시티 중앙 광장에 잘 왔어! 네 파트너도 컨디션이 아주 좋아 보이는걸.',
-          '분수대 앞에서 우리 실력이 얼마나 늘었는지 정식 배틀로 겨뤄보자!',
+          '별빛마을 중앙 광장에 잘 왔어! 네 파트너 크리처도 컨디션이 아주 좋아 보이는걸.',
+          '분수대 앞에서 우리 아스트랄 몬스터들이 얼마나 성장했는지 정식 대결로 겨뤄보자!',
         ],
       },
       {
-        id: 'friend_bianca',
-        sprite: 'bianca',
+        id: 'friend_sora',
+        sprite: 'sora',
         x: 13,
         y: 13,
         dir: 'right',
-        nameEn: 'Bianca',
-        nameKo: '벨',
+        nameEn: 'Friend Sora',
+        nameKo: '소꿉친구 소라',
         dialogueEn: [
-          'Every building around the plaza is open! You can walk inside the Poké Mart, Café Sonata, Pokémon Center, or the cozy house to the southwest.',
-          'Press Space in front of any door or step right through to explore inside!',
+          'Every building around the plaza is open! And if you travel west along Breezy Meadow Trail, you will reach Azure City and its grand Astral Arena!',
+          'Train your creatures, stock up on Capture Cubes, and challenge the Arena Master!',
         ],
         dialogueKo: [
-          '광장 주변 건물들은 모두 안으로 들어가 볼 수 있어! 북쪽의 프렌들리숍, 카페 소나타, 포켓몬센터와 남서쪽 트레이너의 집에 들러 봐!',
-          '문 앞으로 걸어가거나 문 앞에서 Space 키를 누르면 바로 실내로 들어갈 수 있어!',
+          '광장 주변 건물들은 모두 들어갈 수 있어! 그리고 서쪽 산들바람 들판길을 끝까지 건너면 아스트랄 아레나가 있는 청람시티가 나와!',
+          '크리처들을 단련하고 청람시티 아레나 마스터에게 도전해 봐!',
         ],
       },
     ],
@@ -597,76 +695,76 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         kind: 'sign',
         x: 17,
         y: 9,
-        titleEn: 'Castelia Plaza Directory',
-        titleKo: '구름시티 중앙 광장 안내판',
+        titleEn: 'Starlight Plaza Directory',
+        titleKo: '별빛마을 중앙 광장 안내판',
         textEn:
-          'North: Poké Mart · Café Sonata · Pokémon Center | Southwest: Trainer House | West: Route 1 | East: Clockwork Cave',
+          'North: Item Shop · Starlight Café · Healing Station | West: Breezy Meadow Trail → Azure City Arena | East: Crystal Cavern',
         textKo:
-          '북쪽: 프렌들리숍 · 카페 소나타 · 포켓몬센터 / 남서쪽: 트레이너의 집 / 서쪽: 1번 도로 / 동쪽: 태엽 동굴',
+          '북쪽: 아이템 상점 · 별빛 카페 · 힐링 스테이션 / 서쪽: 산들바람 들판길 → 청람시티(아레나) / 동쪽: 수정 동굴',
       },
       {
-        id: 'item_ball_park',
-        kind: 'pokeball_item',
+        id: 'item_cube_park',
+        kind: 'cube_item',
         x: 30,
         y: 15,
-        itemId: 'pokeball',
+        itemId: 'capture_cube',
         amount: 5,
-        textEn: 'Found 5 Pokéballs tucked behind the park trees!',
-        textKo: '공원 나무 뒤에서 몬스터볼 5개를 발견했다!',
+        textEn: 'Found 5 Capture Cubes tucked behind the park trees!',
+        textKo: '공원 나무 뒤에서 캡처 큐브 5개를 발견했다!',
       },
       {
-        id: 'item_ball_pier',
-        kind: 'pokeball_item',
+        id: 'item_cube_pier',
+        kind: 'cube_item',
         x: 16,
         y: 21,
         itemId: 'super_potion',
         amount: 2,
-        textEn: 'Found 2 Super Potions at the end of Castelia Pier!',
-        textKo: '구름 항구 부두 끝에서 좋은상처약 2개를 발견했다!',
+        textEn: 'Found 2 Hi-Potions at the end of Starlight Pier!',
+        textKo: '별빛 항구 부두 끝에서 고급 회복 포션 2개를 발견했다!',
       },
     ],
     zones: [
       {
-        nameEn: 'Castelia City - Harbor Pier',
-        nameKo: '구름시티 - 항구 부두',
+        nameEn: 'Starlight Town - Harbor Pier',
+        nameKo: '별빛마을 - 항구 부두',
         minX: 0,
         maxX: 33,
         minY: 19,
         maxY: 23,
       },
       {
-        nameEn: 'Castelia City - Park Sanctuary',
-        nameKo: '구름시티 - 공원 풀숲',
+        nameEn: 'Starlight Town - Park Sanctuary',
+        nameKo: '별빛마을 - 공원 풀숲',
         minX: 22,
         maxX: 33,
         minY: 12,
         maxY: 19,
         speciesPool: [
-          { speciesId: 'pidove', minLv: 4, maxLv: 6 },
-          { speciesId: 'purrloin', minLv: 4, maxLv: 6 },
-          { speciesId: 'pikachu', minLv: 5, maxLv: 6 },
+          { speciesId: 'zephywing', minLv: 4, maxLv: 6 },
+          { speciesId: 'shadowkit', minLv: 4, maxLv: 6 },
+          { speciesId: 'sparklynx', minLv: 5, maxLv: 6 },
         ],
       },
       {
-        nameEn: 'Castelia City - Central Plaza',
-        nameKo: '구름시티 - 중앙 광장',
+        nameEn: 'Starlight Town - Central Plaza',
+        nameKo: '별빛마을 - 중앙 광장',
         minX: 0,
         maxX: 33,
         minY: 0,
         maxY: 23,
         speciesPool: [
-          { speciesId: 'pidove', minLv: 4, maxLv: 5 },
-          { speciesId: 'purrloin', minLv: 4, maxLv: 5 },
+          { speciesId: 'zephywing', minLv: 4, maxLv: 5 },
+          { speciesId: 'shadowkit', minLv: 4, maxLv: 5 },
         ],
       },
     ],
   },
 
-  pokecenter: {
-    id: 'pokecenter',
+  healstation: {
+    id: 'healstation',
     width: 13,
     height: 10,
-    tiles: buildPokeCenterInterior(),
+    tiles: buildHealStationInterior(),
     buildings: [],
     encounterConfig: {
       safeTileRate: 0,
@@ -683,8 +781,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 6,
         targetDir: 'down',
         arrowDir: 'down',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
       {
@@ -695,72 +793,72 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 6,
         targetDir: 'down',
         arrowDir: 'down',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
     ],
     npcs: [
       {
-        id: 'nurse_joy',
-        sprite: 'nurse',
+        id: 'medic_hana',
+        sprite: 'medic',
         x: 6,
         y: 2,
         dir: 'down',
         isHealer: true,
-        nameEn: 'Nurse Joy',
-        nameKo: '간호순',
+        nameEn: 'Station Medic Hana',
+        nameKo: '힐링 매니저 하나',
         dialogueEn: [
-          'Welcome to the Castelia City Pokémon Center! Let me restore your Pokémon to full energy!',
+          'Welcome to the Starlight Healing Station! Let me restore your Astral Monsters to full vitality!',
         ],
         dialogueKo: [
-          '구름시티 포켓몬센터에 어서 오세요! 지친 포켓몬들을 바로 회복시켜 드릴게요.',
+          '별빛마을 힐링 스테이션에 어서 오세요! 지친 크리처들의 체력과 기력을 바로 회복시켜 드릴게요.',
         ],
       },
       {
-        id: 'pc_visitor',
+        id: 'station_visitor',
         sprite: 'citizen',
         x: 9,
         y: 5,
         dir: 'down',
-        nameEn: 'Young Trainer',
-        nameKo: '포켓몬 트레이너',
+        nameEn: 'Young Tamer',
+        nameKo: '모험가 테이머',
         dialogueEn: [
-          'You can heal your whole team for free at the counter, and check your Pokédex progress on the PC in the corner!',
+          'You can heal your entire party for free at the counter, and review your Monster Codex records on the Explorer Terminal!',
         ],
         dialogueKo: [
-          '카운터에서 언제든지 무료로 포켓몬을 회복할 수 있어요! 오른쪽 위 PC에서는 도감과 파티 현황도 확인할 수 있답니다.',
+          '카운터에서 언제든지 무료로 크리처를 회복할 수 있어요! 오른쪽 위 단말기에서는 몬스터 도감과 파티 현황도 확인할 수 있답니다.',
         ],
       },
     ],
     pickups: [
       {
-        id: 'pc_pokecenter',
-        kind: 'pc',
+        id: 'terminal_station',
+        kind: 'terminal',
         x: 10,
         y: 2,
-        titleEn: "Amanita's PC",
-        titleKo: '송화의 PC',
-        textEn: 'Connected to the Unova Pokémon Storage & Pokédex Network.',
-        textKo: '하나지방 포켓몬 전송 시스템에 접속했습니다.',
+        titleEn: 'Explorer Terminal',
+        titleKo: '모험가 단말기',
+        textEn: 'Connected to the Astria Creature Archive & Monster Codex Network.',
+        textKo: '아스트리아 크리처 기록 및 몬스터 도감 네트워크에 접속했습니다.',
       },
       {
-        id: 'book_pokecenter',
+        id: 'book_station',
         kind: 'sign',
         x: 2,
         y: 2,
-        titleEn: 'Trainer Care Guide',
-        titleKo: '포켓몬센터 안내 책자',
+        titleEn: 'Tamer Care Guide',
+        titleKo: '힐링 스테이션 안내 책자',
         textEn:
-          'Tip: Press [I] in the overworld or during battle to inspect a Pokémon’s type and Pokédex entry anytime.',
+          'Tip: Press [I] in the overworld or during battle to open the Monster Codex summary for a creature anytime.',
         textKo:
-          '안내: 필드나 배틀 중에 [I] 키를 누르면 포켓몬의 타입과 도감 설명을 원할 때 바로 확인할 수 있습니다.',
+          '안내: 필드나 배틀 중에 [I] 키를 누르면 크리처의 속성과 몬스터 도감 설명을 원할 때 바로 확인할 수 있습니다.',
       },
     ],
     zones: [
       {
-        nameEn: 'Castelia City - Pokémon Center',
-        nameKo: '구름시티 - 포켓몬센터',
+        nameEn: 'Starlight Town - Healing Station',
+        nameKo: '별빛마을 - 힐링 스테이션',
         minX: 0,
         maxX: 12,
         minY: 0,
@@ -769,11 +867,11 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
     ],
   },
 
-  pokemart: {
-    id: 'pokemart',
+  itemshop: {
+    id: 'itemshop',
     width: 13,
     height: 10,
-    tiles: buildPokeMartInterior(),
+    tiles: buildItemShopInterior(),
     buildings: [],
     encounterConfig: {
       safeTileRate: 0,
@@ -790,8 +888,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 6,
         targetDir: 'down',
         arrowDir: 'down',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
       {
@@ -802,62 +900,62 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 6,
         targetDir: 'down',
         arrowDir: 'down',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
     ],
     npcs: [
       {
-        id: 'mart_clerk',
+        id: 'shop_clerk',
         sprite: 'clerk',
         x: 2,
         y: 4,
         dir: 'right',
         isShopkeeper: true,
-        nameEn: 'Poké Mart Clerk',
-        nameKo: '프렌들리숍 점원',
+        nameEn: 'Item Shop Clerk',
+        nameKo: '아이템 상점 점원',
         dialogueEn: [
-          'Welcome to the Castelia Poké Mart! Stock up on Pokéballs, Potions, and Casteliacones.',
+          'Welcome to the Starlight Item Shop! Stock up on Capture Cubes, Heal Potions, and Starlight Gelatos.',
         ],
         dialogueKo: [
-          '구름시티 프렌들리숍에 어서 오세요! 몬스터볼과 상처약, 구름아이스를 준비해 두었습니다.',
+          '별빛마을 아이템 상점에 어서 오세요! 캡처 큐브와 회복 포션, 별빛 젤라토를 준비해 두었습니다.',
         ],
       },
       {
-        id: 'mart_shopper',
+        id: 'shop_customer',
         sprite: 'citizen',
         x: 8,
         y: 6,
         dir: 'right',
-        nameEn: 'Castelia Shopper',
-        nameKo: '구름시티 시민',
+        nameEn: 'Starlight Citizen',
+        nameKo: '별빛마을 시민',
         dialogueEn: [
-          'Before heading into Clockwork Cave, I always grab extra Pokéballs and Super Potions here.',
+          'Before exploring Crystal Cavern to the east, I always buy extra Capture Cubes and Hi-Potions here.',
         ],
         dialogueKo: [
-          '동쪽 태엽 동굴에 들어가기 전에는 꼭 여기서 몬스터볼과 좋은상처약을 넉넉히 챙겨 가요!',
+          '동쪽 수정 동굴에 들어가기 전에는 꼭 여기서 캡처 큐브와 고급 회복 포션을 넉넉히 챙겨 가요!',
         ],
       },
     ],
     pickups: [
       {
-        id: 'shelf_pokemart',
+        id: 'shelf_itemshop',
         kind: 'sign',
         x: 6,
         y: 4,
-        titleEn: 'Poké Mart Shelves',
-        titleKo: '프렌들리숍 진열대',
+        titleEn: 'Item Shop Shelves',
+        titleKo: '아이템 상점 진열대',
         textEn:
-          'Neatly stocked rows of Pokéballs, Potions, Super Potions, and freshly chilled Casteliacones!',
+          'Neatly arranged shelves of glowing Capture Cubes, Heal Potions, Hi-Potions, and chilled Starlight Gelatos!',
         textKo:
-          '진열대에 몬스터볼, 상처약, 좋은상처약, 그리고 시원한 구름아이스가 가지런히 놓여 있다!',
+          '진열대에 반짝이는 캡처 큐브, 회복 포션, 고급 회복 포션, 그리고 시원한 별빛 젤라토가 가지런히 놓여 있다!',
       },
     ],
     zones: [
       {
-        nameEn: 'Castelia City - Poké Mart',
-        nameKo: '구름시티 - 프렌들리숍',
+        nameEn: 'Starlight Town - Item Shop',
+        nameKo: '별빛마을 - 아이템 상점',
         minX: 0,
         maxX: 12,
         minY: 0,
@@ -887,8 +985,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 18,
         targetDir: 'down',
         arrowDir: 'down',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
       {
@@ -899,8 +997,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 18,
         targetDir: 'down',
         arrowDir: 'down',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
     ],
@@ -911,16 +1009,16 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         x: 5,
         y: 4,
         dir: 'down',
-        nameEn: 'Pokémon Researcher',
-        nameKo: '포켓몬 연구가 할아버지',
-        givesGiftItem: { itemId: 'pokeball', amount: 3 },
+        nameEn: 'Creature Researcher',
+        nameKo: '몬스터 연구가 할아버지',
+        givesGiftItem: { itemId: 'capture_cube', amount: 3 },
         dialogueEn: [
-          'Oh, a young trainer visiting my home! It warms my heart to see your partner walking beside you.',
-          'Take these 3 Pokéballs—try completing all 8 entries in your Unova Pokédex!',
+          'Oh, a young tamer visiting my home! It warms my heart to see your partner creature walking beside you.',
+          'Take these 3 Capture Cubes—try registering all 8 species in your Monster Codex!',
         ],
         dialogueKo: [
-          '허허, 우리 집에 젊은 트레이너가 찾아왔구나! 파트너 포켓몬과 사이좋게 걷는 모습이 참 보기 좋구나.',
-          '모험에 보탬이 되도록 몬스터볼 3개를 줄 테니 하나지방 도감 8종 완성에 도전해 보렴!',
+          '허허, 우리 집에 젊은 테이머가 찾아왔구나! 파트너 크리처와 사이좋게 걷는 모습이 참 보기 좋구나.',
+          '모험에 보탬이 되도록 캡처 큐브 3개를 줄 테니 몬스터 도감 8종 완성에 도전해 보렴!',
         ],
       },
       {
@@ -929,13 +1027,13 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         x: 9,
         y: 5,
         dir: 'left',
-        nameEn: 'Castelia Resident',
-        nameKo: '구름시티 주민',
+        nameEn: 'Starlight Resident',
+        nameKo: '별빛마을 주민',
         dialogueEn: [
-          'If you look closely in Clockwork Cave, you can spot rare Roggenrola and Woobat glowing beside the crystals.',
+          'Deep inside Crystal Cavern to the east, rare Pebblin and Luminoth dwell near the glowing blue crystals.',
         ],
         dialogueKo: [
-          '동쪽 태엽 동굴 깊숙한 곳에는 푸른 수정 옆에서 단굴과 또르박쥐가 살고 있다고 해요!',
+          '동쪽 수정 동굴 깊숙한 곳에는 푸른 수정 옆에서 돌멩구와 별빛나방이 살고 있다고 해요!',
         ],
       },
     ],
@@ -945,30 +1043,30 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         kind: 'sign',
         x: 6,
         y: 2,
-        titleEn: 'Unova News TV',
+        titleEn: 'Astria News TV',
         titleKo: '텔레비전',
         textEn:
-          'TV Broadcast: "Sunny skies over Castelia Harbor today! Great weather for exploring Route 1."',
+          'TV Broadcast: "Clear starlit skies over Starlight Harbor today! Ideal weather for walking Breezy Meadow Trail."',
         textKo:
-          'TV 방송: "오늘 구름시티 항구는 맑고 화창합니다! 1번 도로 산책과 포켓몬 훈련에 딱 좋은 날씨네요."',
+          'TV 방송: "오늘 별빛마을 항구는 맑고 화창합니다! 산들바람 들판길 산책과 크리처 훈련에 딱 좋은 날씨네요."',
       },
       {
         id: 'house_bookshelf',
         kind: 'sign',
         x: 4,
         y: 2,
-        titleEn: 'Pokédex Field Notes',
-        titleKo: '포켓몬 연구 노트',
+        titleEn: 'Monster Codex Field Notes',
+        titleKo: '몬스터 도감 연구 노트',
         textEn:
-          'Type Advantage Notes: Grass beats Water & Rock, Fire beats Grass, Water beats Fire & Rock, Electric beats Water & Flying!',
+          'Elemental Chart: Nature beats Water & Stone, Flame beats Nature, Water beats Flame & Stone, Electric beats Water & Wind!',
         textKo:
-          '타입 상성 메모: 풀은 물·바위에 강하고, 불꽃은 풀에, 물은 불꽃·바위에, 전기는 물·비행에 효과가 뛰어나다!',
+          '속성 상성 메모: 자연은 물·바위에 강하고, 불꽃은 자연에, 물은 불꽃·바위에, 전기는 물·바람에 효과가 뛰어나다!',
       },
     ],
     zones: [
       {
-        nameEn: "Castelia City - Trainer's House",
-        nameKo: '구름시티 - 트레이너의 집',
+        nameEn: "Starlight Town - Tamer's House",
+        nameKo: '별빛마을 - 테이머의 집',
         minX: 0,
         maxX: 12,
         minY: 0,
@@ -998,8 +1096,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 6,
         targetDir: 'down',
         arrowDir: 'down',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
       {
@@ -1010,8 +1108,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 6,
         targetDir: 'down',
         arrowDir: 'down',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
     ],
@@ -1022,14 +1120,14 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         x: 6,
         y: 2,
         dir: 'down',
-        nameEn: 'Café Barista',
-        nameKo: '카페 바리스타',
-        givesGiftItem: { itemId: 'casteliacone', amount: 1 },
+        nameEn: 'Barista Minsu',
+        nameKo: '바리스타 민수',
+        givesGiftItem: { itemId: 'star_gelato', amount: 1 },
         dialogueEn: [
-          'Welcome inside Café Sonata! Here is a freshly made Casteliacone on the house for your journey!',
+          'Welcome to Starlight Café! Please enjoy a freshly chilled Starlight Gelato on the house!',
         ],
         dialogueKo: [
-          '카페 소나타에 어서 오세요! 방금 만든 구름시티 명물 구름아이스를 서비스로 드릴게요!',
+          '별빛 카페에 어서 오세요! 방금 만든 별빛마을 명물 별빛 젤라토를 서비스로 드릴게요!',
         ],
       },
       {
@@ -1041,10 +1139,10 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         nameEn: 'Café Regular',
         nameKo: '카페 단골 손님',
         dialogueEn: [
-          'Nothing beats relaxing in Café Sonata with a Casteliacone after a tough trainer battle.',
+          'Nothing beats relaxing in Starlight Café with a Starlight Gelato after an intense creature battle.',
         ],
         dialogueKo: [
-          '치열한 포켓몬 배틀을 마치고 카페 소나타에서 구름아이스를 먹으며 쉬는 게 최고랍니다.',
+          '치열한 크리처 대결을 마치고 별빛 카페에서 별빛 젤라토를 먹으며 쉬는 게 최고랍니다.',
         ],
       },
     ],
@@ -1054,18 +1152,18 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         kind: 'sign',
         x: 2,
         y: 2,
-        titleEn: 'Café Sonata Menu',
-        titleKo: '카페 소나타 메뉴판',
+        titleEn: 'Starlight Café Menu',
+        titleKo: '별빛 카페 메뉴판',
         textEn:
-          "Today's Special: Casteliacone (Restores 60 HP) · Fresh Berry Blend · Castelia Roast",
+          "Today's Special: Starlight Gelato (Restores 60 HP) · Meadow Herb Tea · Starlight Roast",
         textKo:
-          '오늘의 추천 메뉴: 구름아이스 (체력 60 회복) · 신선한 열매 블렌드 · 구름시티 로스트 커피',
+          '오늘의 추천 메뉴: 별빛 젤라토 (체력 60 회복) · 들판 허브티 · 별빛 로스트 커피',
       },
     ],
     zones: [
       {
-        nameEn: 'Castelia City - Café Sonata',
-        nameKo: '구름시티 - 카페 소나타',
+        nameEn: 'Starlight Town - Starlight Café',
+        nameKo: '별빛마을 - 별빛 카페',
         minX: 0,
         maxX: 12,
         minY: 0,
@@ -1095,8 +1193,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 11,
         targetDir: 'right',
         arrowDir: 'right',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
       },
       {
         x: 25,
@@ -1106,30 +1204,52 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 12,
         targetDir: 'right',
         arrowDir: 'right',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
+      },
+      {
+        x: 0,
+        y: 6,
+        targetMap: 'azure',
+        targetX: 24,
+        targetY: 10,
+        targetDir: 'left',
+        arrowDir: 'left',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+      },
+      {
+        x: 0,
+        y: 7,
+        targetMap: 'azure',
+        targetX: 24,
+        targetY: 11,
+        targetDir: 'left',
+        arrowDir: 'left',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
       },
     ],
     npcs: [
       {
-        id: 'trainer_hilda',
-        sprite: 'hilda',
+        id: 'tamer_yuna',
+        sprite: 'yuna',
         x: 11,
         y: 6,
         dir: 'down',
-        nameEn: 'Ace Trainer Hilda',
-        nameKo: '트레이너 투지',
-        isTrainer: true,
-        trainerTeam: [
-          { speciesId: 'pikachu', level: 6 },
-          { speciesId: 'oshawott', level: 7 },
+        nameEn: 'Ace Tamer Yuna',
+        nameKo: '에이스 테이머 유나',
+        isTamer: true,
+        tamerTeam: [
+          { speciesId: 'sparklynx', level: 6 },
+          { speciesId: 'droplette', level: 7 },
         ],
         rewardCoins: 420,
         dialogueEn: [
-          'This meadow on Route 1 is great for training! Ready for a quick Pokémon battle?',
+          'Heading west to Azure City Arena? Let me test your Astral Monsters here on Breezy Meadow Trail first!',
         ],
         dialogueKo: [
-          '1번 도로의 푸른 들판은 훈련하기 딱 좋은 곳이지! 나와 포켓몬 승부 한 판 어때?',
+          '서쪽 청람시티 아스트랄 아레나에 도전하러 가는 길이야? 그 전에 산들바람 들판길에서 나와 실력을 겨뤄보자!',
         ],
       },
     ],
@@ -1139,35 +1259,329 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         kind: 'sign',
         x: 21,
         y: 8,
-        textEn: 'UNOVA ROUTE 1 · East: Castelia City Central Plaza',
-        textKo: '하나 1번 도로 - 푸른 들판 · 동쪽 출구: 구름시티 중앙 광장',
+        titleEn: 'Meadow Trail Signpost',
+        titleKo: '산들바람 들판길 이정표',
+        textEn: 'BREEZY MEADOW TRAIL · West: Azure City (Astral Arena) · East: Starlight Town Plaza',
+        textKo: '산들바람 들판길 · 서쪽: 청람시티 (아스트랄 아레나) / 동쪽: 별빛마을 중앙 광장',
       },
       {
-        id: 'item_ball_r1',
-        kind: 'pokeball_item',
+        id: 'sign_route1_west',
+        kind: 'sign',
+        x: 3,
+        y: 8,
+        titleEn: 'Azure City Ahead',
+        titleKo: '청람시티 방면 안내',
+        textEn: 'WEST EXIT: Azure City — Home of the Grand Astral Arena & Master Seojin!',
+        textKo: '서쪽 출구 바로 앞: 청람시티 — 서진 마스터의 아스트랄 아레나가 있는 도시!',
+      },
+      {
+        id: 'item_cube_r1',
+        kind: 'cube_item',
         x: 4,
         y: 13,
         itemId: 'potion',
         amount: 3,
-        textEn: 'Found 3 Potions beside the Route 1 trail!',
-        textKo: '1번 도로 들판 끝에서 상처약 3개를 발견했다!',
+        textEn: 'Found 3 Heal Potions beside the meadow trail!',
+        textKo: '들판길 풀밭 끝에서 회복 포션 3개를 발견했다!',
       },
     ],
     zones: [
       {
-        nameEn: 'Unova Route 1 - Green Meadows',
-        nameKo: '하나 1번 도로 - 푸른 들판',
+        nameEn: 'Breezy Meadow Trail - Green Fields',
+        nameKo: '산들바람 들판길 - 푸른 초원',
         minX: 0,
         maxX: 25,
         minY: 0,
         maxY: 17,
         speciesPool: [
-          { speciesId: 'pidove', minLv: 4, maxLv: 6 },
-          { speciesId: 'pikachu', minLv: 5, maxLv: 7 },
-          { speciesId: 'snivy', minLv: 5, maxLv: 6 },
-          { speciesId: 'tepig', minLv: 5, maxLv: 6 },
-          { speciesId: 'oshawott', minLv: 5, maxLv: 6 },
+          { speciesId: 'zephywing', minLv: 4, maxLv: 6 },
+          { speciesId: 'sparklynx', minLv: 5, maxLv: 7 },
+          { speciesId: 'leafkit', minLv: 5, maxLv: 6 },
+          { speciesId: 'emberpup', minLv: 5, maxLv: 6 },
+          { speciesId: 'droplette', minLv: 5, maxLv: 6 },
         ],
+      },
+    ],
+  },
+
+  azure: {
+    id: 'azure',
+    width: 26,
+    height: 20,
+    tiles: buildAzureCityTiles(),
+    encounterConfig: {
+      safeTileRate: 0,
+      tallGrassRate: 0,
+      caveFloorRate: 0,
+      cooldownSteps: 0,
+    },
+    buildings: [
+      {
+        id: 'azure_lounge',
+        kind: 'residential_house',
+        x: 2,
+        y: 2,
+        w: 4,
+        h: 4,
+        labelEn: 'Azure Lounge',
+        labelKo: '청람 관전 라운지',
+      },
+      {
+        id: 'azure_arena',
+        kind: 'astral_arena',
+        x: 9,
+        y: 2,
+        w: 7,
+        h: 5,
+        doorX: 12,
+        doorY: 7,
+        labelEn: 'Azure Astral Arena',
+        labelKo: '청람 아스트랄 아레나',
+      },
+      {
+        id: 'azure_tower',
+        kind: 'city_tower',
+        x: 19,
+        y: 2,
+        w: 4,
+        h: 4,
+        labelEn: 'Azure Spire',
+        labelKo: '청람 전망타워',
+      },
+    ],
+    portals: [
+      {
+        x: 25,
+        y: 10,
+        targetMap: 'route1',
+        targetX: 2,
+        targetY: 6,
+        targetDir: 'right',
+        arrowDir: 'right',
+        labelKo: '산들바람 들판길',
+        labelEn: 'Breezy Meadow Trail',
+      },
+      {
+        x: 25,
+        y: 11,
+        targetMap: 'route1',
+        targetX: 2,
+        targetY: 7,
+        targetDir: 'right',
+        arrowDir: 'right',
+        labelKo: '산들바람 들판길',
+        labelEn: 'Breezy Meadow Trail',
+      },
+      {
+        x: 12,
+        y: 6,
+        targetMap: 'arena',
+        targetX: 7,
+        targetY: 11,
+        targetDir: 'up',
+        arrowDir: 'up',
+        labelKo: '청람 아스트랄 아레나',
+        labelEn: 'Azure Astral Arena',
+        isDoor: true,
+      },
+    ],
+    npcs: [
+      {
+        id: 'azure_medic',
+        sprite: 'medic',
+        x: 19,
+        y: 12,
+        dir: 'down',
+        isHealer: true,
+        nameEn: 'Azure Medic',
+        nameKo: '청람시티 힐링 매니저',
+        dialogueEn: [
+          'Welcome to Azure City! Let me restore your Astral Monsters to full health before your Arena challenge!',
+        ],
+        dialogueKo: [
+          '청람시티에 잘 오셨어요! 아레나에 도전하기 전에 지친 크리처들을 완벽히 회복시켜 드릴게요.',
+        ],
+      },
+      {
+        id: 'azure_fan',
+        sprite: 'citizen',
+        x: 16,
+        y: 10,
+        dir: 'left',
+        nameEn: 'Azure Citizen',
+        nameKo: '청람시티 시민',
+        dialogueEn: [
+          'That grand sapphire-and-gold stadium straight ahead is the Azure Astral Arena! Master Seojin awaits challengers inside.',
+        ],
+        dialogueKo: [
+          '바로 북쪽에 보이는 웅장한 건물이 청람 아스트랄 아레나예요! 안에서 서진 마스터님이 도전자를 기다리고 있답니다.',
+        ],
+      },
+      {
+        id: 'azure_elder',
+        sprite: 'elder',
+        x: 6,
+        y: 12,
+        dir: 'right',
+        nameEn: 'Arena Veteran',
+        nameKo: '아레나 원로',
+        dialogueEn: [
+          'You traveled all the way from Starlight Town across Breezy Meadow Trail! Earn the Azure Crest inside to enter the Hall of Legends!',
+        ],
+        dialogueKo: [
+          '별빛마을에서 산들바람 들판길을 지나 청람시티까지 잘 왔구나! 아레나 마스터를 이기고 청람 배지를 손에 넣으면 명예의 전당에 오르게 될 게다!',
+        ],
+      },
+    ],
+    pickups: [
+      {
+        id: 'sign_azure_arena',
+        kind: 'sign',
+        x: 15,
+        y: 7,
+        titleEn: 'Azure Astral Arena',
+        titleKo: '청람 아스트랄 아레나 안내판',
+        textEn: 'AZURE CITY ASTRAL ARENA · Master: Seojin · Prize: The Shining Azure Crest!',
+        textKo: '청람시티 아스트랄 아레나 · 마스터: 서진 · 승리 증표: 빛나는 청람 배지!',
+      },
+      {
+        id: 'sign_azure_east',
+        kind: 'sign',
+        x: 22,
+        y: 9,
+        titleEn: 'Azure City Welcome',
+        titleKo: '청람시티 환영 안내판',
+        textEn: 'Welcome to Azure City! North: Astral Arena · East: Breezy Meadow Trail',
+        textKo: '푸른 빛의 도시 청람시티에 오신 것을 환영합니다! 북쪽: 아스트랄 아레나 / 동쪽: 산들바람 들판길',
+      },
+      {
+        id: 'item_cube_azure',
+        kind: 'cube_item',
+        x: 4,
+        y: 14,
+        itemId: 'super_potion',
+        amount: 2,
+        textEn: 'Found 2 Hi-Potions in Azure Park!',
+        textKo: '청람시티 공원에서 고급 회복 포션 2개를 발견했다!',
+      },
+    ],
+    zones: [
+      {
+        nameEn: 'Azure City - Astral Plaza',
+        nameKo: '청람시티 - 아스트랄 광장',
+        minX: 0,
+        maxX: 25,
+        minY: 0,
+        maxY: 19,
+      },
+    ],
+  },
+
+  arena: {
+    id: 'arena',
+    width: 15,
+    height: 14,
+    tiles: buildArenaInteriorTiles(),
+    buildings: [],
+    encounterConfig: {
+      safeTileRate: 0,
+      tallGrassRate: 0,
+      caveFloorRate: 0,
+      cooldownSteps: 0,
+    },
+    portals: [
+      {
+        x: 7,
+        y: 12,
+        targetMap: 'azure',
+        targetX: 12,
+        targetY: 7,
+        targetDir: 'down',
+        arrowDir: 'down',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+        isDoor: true,
+      },
+      {
+        x: 7,
+        y: 13,
+        targetMap: 'azure',
+        targetX: 12,
+        targetY: 7,
+        targetDir: 'down',
+        arrowDir: 'down',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+        isDoor: true,
+      },
+    ],
+    npcs: [
+      {
+        id: 'arena_master_seojin',
+        sprite: 'arena_master',
+        x: 7,
+        y: 2,
+        dir: 'down',
+        nameEn: 'Arena Master Seojin',
+        nameKo: '아레나 마스터 서진',
+        isTamer: true,
+        isArenaMaster: true,
+        crestNameKo: '청람 배지',
+        crestNameEn: 'Azure Crest',
+        tamerTeam: [
+          { speciesId: 'luminoth', level: 8 },
+          { speciesId: 'pebblin', level: 8 },
+          { speciesId: 'sparklynx', level: 10 },
+        ],
+        rewardCoins: 1500,
+        dialogueEn: [
+          'Welcome to the Azure Astral Arena! I am Seojin, Master of the Starlight Stage.',
+          'Show me the bond you and your Astral Monsters have forged on your journey—no holding back and no retreating!',
+        ],
+        dialogueKo: [
+          '청람 아스트랄 아레나에 잘 왔어! 나는 눈부신 별빛 무대를 지키는 아레나 마스터 서진이야.',
+          '별빛마을에서 여기까지 함께 달려온 너와 파트너 크리처의 유대를 보여줘! 정식 아레나 승부, 지금 시작할게!',
+        ],
+      },
+      {
+        id: 'arena_guide',
+        sprite: 'citizen',
+        x: 9,
+        y: 10,
+        dir: 'left',
+        nameEn: 'Arena Guide',
+        nameKo: '아레나 가이드',
+        givesGiftItem: { itemId: 'super_potion', amount: 1 },
+        dialogueEn: [
+          'Welcome, challenger! Master Seojin commands a fierce 3-creature team led by his Lv.10 Sparklynx.',
+          'Take this Hi-Potion on the house and give it everything you have!',
+        ],
+        dialogueKo: [
+          '환영합니다, 도전자님! 북쪽 무대의 서진 마스터는 별빛나방, 돌멩구, 그리고 에이스 찌릿냥(Lv.10)까지 3마리로 승부합니다!',
+          '도전을 응원하는 뜻으로 고급 회복 포션 1개를 드릴게요. 준비가 되면 북쪽 무대로 올라가 보세요!',
+        ],
+      },
+    ],
+    pickups: [
+      {
+        id: 'arena_statue_plaque',
+        kind: 'sign',
+        x: 5,
+        y: 11,
+        titleEn: 'Azure Arena Statue',
+        titleKo: '청람 아스트랄 아레나 석상',
+        textEn: 'AZURE ASTRAL ARENA · Master: Seojin · Honored Tamers: Doyun, Yuna',
+        textKo: '청람시티 아스트랄 아레나 · 마스터: 서진 · 배지 획득 테이머: 도윤, 유나',
+      },
+    ],
+    zones: [
+      {
+        nameEn: 'Azure City - Astral Arena',
+        nameKo: '청람시티 - 아스트랄 아레나',
+        minX: 0,
+        maxX: 14,
+        minY: 0,
+        maxY: 13,
       },
     ],
   },
@@ -1193,8 +1607,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 11,
         targetDir: 'left',
         arrowDir: 'left',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
       },
       {
         x: 0,
@@ -1204,8 +1618,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 12,
         targetDir: 'left',
         arrowDir: 'left',
-        labelKo: '구름시티 - 중앙 광장',
-        labelEn: 'Castelia City - Central Plaza',
+        labelKo: '별빛마을 - 중앙 광장',
+        labelEn: 'Starlight Town - Central Plaza',
       },
     ],
     npcs: [],
@@ -1215,42 +1629,44 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         kind: 'sign',
         x: 3,
         y: 8,
-        textEn: 'CLOCKWORK CAVE · Watch out for wild Roggenrola and Woobat!',
-        textKo: '태엽 동굴 안내 · 동굴 안에서는 야생 단굴과 또르박쥐가 서식하고 있습니다!',
+        titleEn: 'Crystal Cavern Notice',
+        titleKo: '수정 동굴 안내판',
+        textEn: 'CRYSTAL CAVERN · Watch out for wild Pebblin and Luminoth!',
+        textKo: '수정 동굴 안내 · 동굴 안에서는 야생 돌멩구와 별빛나방이 서식하고 있습니다!',
       },
       {
-        id: 'item_ball_cave',
-        kind: 'pokeball_item',
+        id: 'item_cube_cave',
+        kind: 'cube_item',
         x: 18,
         y: 4,
-        itemId: 'pokeball',
+        itemId: 'capture_cube',
         amount: 5,
-        textEn: 'Found 5 Pokéballs glowing near the cavern crystal!',
-        textKo: '빛나는 수정 옆에서 몬스터볼 5개를 발견했다!',
+        textEn: 'Found 5 Capture Cubes glowing near the cavern crystal!',
+        textKo: '빛나는 수정 옆에서 캡처 큐브 5개를 발견했다!',
       },
       {
-        id: 'item_ball_cave2',
-        kind: 'pokeball_item',
+        id: 'item_cube_cave2',
+        kind: 'cube_item',
         x: 18,
         y: 12,
-        itemId: 'casteliacone',
+        itemId: 'star_gelato',
         amount: 2,
-        textEn: 'Found 2 Casteliacones inside an explorer pack!',
-        textKo: '탐험가 배낭에서 구름아이스 2개를 발견했다!',
+        textEn: 'Found 2 Starlight Gelatos inside an explorer pack!',
+        textKo: '탐험가 배낭에서 별빛 젤라토 2개를 발견했다!',
       },
     ],
     zones: [
       {
-        nameEn: 'Clockwork Cave - Crystal Cavern',
-        nameKo: '태엽 동굴 - 수정 동굴',
+        nameEn: 'Crystal Cavern - Starlight Rift',
+        nameKo: '수정 동굴 - 성광의 틈',
         minX: 0,
         maxX: 21,
         minY: 0,
         maxY: 15,
         speciesPool: [
-          { speciesId: 'roggenrola', minLv: 5, maxLv: 7 },
-          { speciesId: 'woobat', minLv: 5, maxLv: 7 },
-          { speciesId: 'purrloin', minLv: 5, maxLv: 6 },
+          { speciesId: 'pebblin', minLv: 5, maxLv: 7 },
+          { speciesId: 'luminoth', minLv: 5, maxLv: 7 },
+          { speciesId: 'shadowkit', minLv: 5, maxLv: 6 },
         ],
       },
     ],
@@ -1259,11 +1675,11 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
 
 export function createInitialRoamingWilds(): RoamingWild[] {
   return [
-    // Castelia Park
+    // Starlight Park
     {
-      uid: 'rw_pidove1',
+      uid: 'rw_zephy1',
       mapId: 'plaza',
-      speciesId: 'pidove',
+      speciesId: 'zephywing',
       level: 4,
       x: 26,
       y: 15,
@@ -1273,9 +1689,9 @@ export function createInitialRoamingWilds(): RoamingWild[] {
       moveTimer: 1.0,
     },
     {
-      uid: 'rw_purrloin',
+      uid: 'rw_shadow1',
       mapId: 'plaza',
-      speciesId: 'purrloin',
+      speciesId: 'shadowkit',
       level: 5,
       x: 28,
       y: 16,
@@ -1285,9 +1701,9 @@ export function createInitialRoamingWilds(): RoamingWild[] {
       moveTimer: 1.3,
     },
     {
-      uid: 'rw_pikachu',
+      uid: 'rw_spark1',
       mapId: 'plaza',
-      speciesId: 'pikachu',
+      speciesId: 'sparklynx',
       level: 5,
       x: 26,
       y: 17,
@@ -1296,11 +1712,11 @@ export function createInitialRoamingWilds(): RoamingWild[] {
       dir: 'down',
       moveTimer: 1.1,
     },
-    // Route 1 Meadows
+    // Breezy Meadow Trail
     {
       uid: 'rw_r1_1',
       mapId: 'route1',
-      speciesId: 'pidove',
+      speciesId: 'zephywing',
       level: 5,
       x: 18,
       y: 6,
@@ -1312,7 +1728,7 @@ export function createInitialRoamingWilds(): RoamingWild[] {
     {
       uid: 'rw_r1_2',
       mapId: 'route1',
-      speciesId: 'pikachu',
+      speciesId: 'sparklynx',
       level: 6,
       x: 9,
       y: 10,
@@ -1324,7 +1740,7 @@ export function createInitialRoamingWilds(): RoamingWild[] {
     {
       uid: 'rw_r1_3',
       mapId: 'route1',
-      speciesId: 'tepig',
+      speciesId: 'emberpup',
       level: 5,
       x: 17,
       y: 13,
@@ -1333,11 +1749,11 @@ export function createInitialRoamingWilds(): RoamingWild[] {
       dir: 'up',
       moveTimer: 1.2,
     },
-    // Clockwork Cave
+    // Crystal Cavern
     {
       uid: 'rw_cave_1',
       mapId: 'cave',
-      speciesId: 'roggenrola',
+      speciesId: 'pebblin',
       level: 6,
       x: 10,
       y: 6,
@@ -1349,7 +1765,7 @@ export function createInitialRoamingWilds(): RoamingWild[] {
     {
       uid: 'rw_cave_2',
       mapId: 'cave',
-      speciesId: 'woobat',
+      speciesId: 'luminoth',
       level: 6,
       x: 13,
       y: 12,
@@ -1361,7 +1777,7 @@ export function createInitialRoamingWilds(): RoamingWild[] {
     {
       uid: 'rw_cave_3',
       mapId: 'cave',
-      speciesId: 'roggenrola',
+      speciesId: 'pebblin',
       level: 7,
       x: 18,
       y: 8,
@@ -1383,19 +1799,22 @@ export function isTileWalkable(map: GameMap, x: number, y: number): boolean {
     tile === 'planter' ||
     tile === 'bench' ||
     tile === 'lamp' ||
-    tile === 'wall_center' ||
-    tile === 'wall_mart' ||
+    tile === 'wall_station' ||
+    tile === 'wall_shop' ||
     tile === 'wall_house' ||
     tile === 'counter' ||
     tile === 'heal_pad' ||
-    tile === 'pc_terminal' ||
-    tile === 'mart_shelf' ||
+    tile === 'terminal' ||
+    tile === 'shop_shelf' ||
     tile === 'bookshelf' ||
     tile === 'bed' ||
     tile === 'table' ||
     tile === 'tv' ||
     tile === 'sofa' ||
     tile === 'indoor_plant' ||
+    tile === 'arena_wall' ||
+    tile === 'arena_pillar' ||
+    tile === 'arena_statue' ||
     tile === 'plaza_border' ||
     tile === 'cave_wall' ||
     tile === 'cave_crystal'
@@ -1420,7 +1839,7 @@ export function getZoneName(map: GameMap, x: number, y: number, lang: 'en' | 'ko
       return lang === 'ko' ? z.nameKo : z.nameEn;
     }
   }
-  return lang === 'ko' ? '구름시티 - 중앙 광장' : 'Castelia City - Central Plaza';
+  return lang === 'ko' ? '별빛마을 - 중앙 광장' : 'Starlight Town - Central Plaza';
 }
 
 export function getTileEncounterRate(map: GameMap, tile: TileKind | undefined): number {

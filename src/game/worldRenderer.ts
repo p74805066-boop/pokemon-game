@@ -8,14 +8,16 @@ export const TILE_SIZE = 32;
 const INDOOR_FIXTURE_TILES = new Set<TileKind>([
   'counter',
   'heal_pad',
-  'pc_terminal',
-  'mart_shelf',
+  'terminal',
+  'shop_shelf',
   'bookshelf',
   'bed',
   'table',
   'tv',
   'sofa',
   'indoor_plant',
+  'arena_pillar',
+  'arena_statue',
 ]);
 
 export interface RenderState {
@@ -31,7 +33,7 @@ export interface RenderState {
   partnerDir: Direction;
   roamingWilds: RoamingWild[];
   collectedPickups: Set<string>;
-  defeatedTrainers: Set<string>;
+  defeatedTamers: Set<string>;
   timeSec: number;
   healFlashAlpha: number;
 }
@@ -45,23 +47,28 @@ function drawIndoorFloorBase(
   sy: number
 ) {
   const S = TILE_SIZE;
-  if (map.id === 'pokecenter') {
-    ctx.fillStyle = (tx + ty) % 2 === 0 ? '#E8EEF5' : '#D6E0EC';
+  if (map.id === 'healstation') {
+    ctx.fillStyle = (tx + ty) % 2 === 0 ? '#E6F5F2' : '#D2EBE6';
     ctx.fillRect(sx, sy, S, S);
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.fillStyle = 'rgba(13, 148, 136, 0.16)';
     ctx.fillRect(sx, sy + S - 1, S, 1);
     if (ty === 4 && tx >= 4 && tx <= 8) {
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.fillStyle = 'rgba(45, 212, 191, 0.2)';
       ctx.fillRect(sx, sy, S, 4);
     }
-  } else if (map.id === 'pokemart') {
-    ctx.fillStyle = (tx + ty) % 2 === 0 ? '#EFF6FF' : '#DBEAFE';
+  } else if (map.id === 'itemshop') {
+    ctx.fillStyle = (tx + ty) % 2 === 0 ? '#EEF2FF' : '#E0E7FF';
     ctx.fillRect(sx, sy, S, S);
-    ctx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+    ctx.fillStyle = 'rgba(99, 102, 241, 0.14)';
+    ctx.fillRect(sx, sy + S - 1, S, 1);
+    ctx.fillRect(sx + S - 1, sy, 1, S);
+  } else if (map.id === 'arena') {
+    ctx.fillStyle = (tx + ty) % 2 === 0 ? '#182030' : '#131A28';
+    ctx.fillRect(sx, sy, S, S);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.10)';
     ctx.fillRect(sx, sy + S - 1, S, 1);
     ctx.fillRect(sx + S - 1, sy, 1, S);
   } else {
-    // Cozy wood planks for house & cafe
     const warm = map.id === 'cafe';
     ctx.fillStyle = warm ? '#B98456' : '#C99768';
     ctx.fillRect(sx, sy, S, S);
@@ -79,7 +86,7 @@ function drawIndoorFloorBase(
   }
 }
 
-function drawTileGen5(
+function drawTile(
   ctx: CanvasRenderingContext2D,
   tile: TileKind,
   tx: number,
@@ -92,35 +99,34 @@ function drawTileGen5(
   const S = TILE_SIZE;
 
   if (INDOOR_MAP_IDS.has(map.id)) {
-    // Walls
-    if (tile === 'wall_center') {
-      ctx.fillStyle = '#242D3D';
+    if (tile === 'wall_station') {
+      ctx.fillStyle = '#134E4A';
       ctx.fillRect(sx, sy, S, S);
-      ctx.fillStyle = '#38465E';
+      ctx.fillStyle = '#115E59';
       ctx.fillRect(sx, sy, S, 5);
       if (ty === 1) {
-        ctx.fillStyle = '#DC2626';
-        ctx.fillRect(sx, sy + 16, S, 4);
-        ctx.fillStyle = '#E2E8F0';
-        ctx.fillRect(sx, sy + 20, S, 8);
+        ctx.fillStyle = '#2DD4BF';
+        ctx.fillRect(sx, sy + 14, S, 4);
+        ctx.fillStyle = '#CCFBF1';
+        ctx.fillRect(sx, sy + 18, S, 10);
       }
-      ctx.fillStyle = '#0F141D';
+      ctx.fillStyle = '#042F2E';
       ctx.fillRect(sx, sy + S - 4, S, 4);
       return;
     }
 
-    if (tile === 'wall_mart') {
-      ctx.fillStyle = '#1E3A5F';
+    if (tile === 'wall_shop') {
+      ctx.fillStyle = '#1E1B4B';
       ctx.fillRect(sx, sy, S, S);
-      ctx.fillStyle = '#2563EB';
+      ctx.fillStyle = '#4338CA';
       ctx.fillRect(sx, sy, S, 5);
       if (ty === 1) {
-        ctx.fillStyle = '#38BDF8';
+        ctx.fillStyle = '#FACC15';
         ctx.fillRect(sx, sy + 14, S, 4);
-        ctx.fillStyle = '#E0F2FE';
+        ctx.fillStyle = '#E0E7FF';
         ctx.fillRect(sx, sy + 18, S, 10);
       }
-      ctx.fillStyle = '#0F1E36';
+      ctx.fillStyle = '#0F172A';
       ctx.fillRect(sx, sy + S - 4, S, 4);
       return;
     }
@@ -136,7 +142,6 @@ function drawTileGen5(
         ctx.fillRect(sx, sy + 4, S, 16);
         ctx.fillStyle = isCafe ? '#784D30' : '#966844';
         ctx.fillRect(sx, sy + 20, S, 8);
-        // Subtle framed window on upper wall
         if ((tx === 5 || tx === 8) && !isCafe) {
           ctx.fillStyle = '#523622';
           ctx.fillRect(sx + 6, sy + 5, 20, 14);
@@ -151,16 +156,88 @@ function drawTileGen5(
       return;
     }
 
-    // Draw room floor base first so rugs, mats, and furniture sit naturally on it
+    if (tile === 'arena_wall') {
+      ctx.fillStyle = '#0D131F';
+      ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#1E293B';
+      ctx.fillRect(sx, sy, S, 6);
+      if (ty === 1) {
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(sx, sy + 11, S, 3);
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(sx, sy + 18, S, 3);
+        if (tx % 2 === 1) {
+          ctx.fillStyle = '#FEF08A';
+          ctx.fillRect(sx + 13, sy + 4, 6, 6);
+        }
+      }
+      ctx.fillStyle = '#06090F';
+      ctx.fillRect(sx, sy + S - 4, S, 4);
+      return;
+    }
+
     drawIndoorFloorBase(ctx, map, tx, ty, sx, sy);
 
+    if (tile === 'arena_court') {
+      const glow = 0.25 + 0.12 * Math.sin(timeSec * 3.5);
+      ctx.fillStyle = (tx + ty) % 2 === 0 ? '#243147' : '#1E293B';
+      ctx.fillRect(sx, sy, S, S);
+      if (ty === 2 && tx >= 6 && tx <= 8) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+        ctx.fillRect(sx, sy, S, S);
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(sx, sy + S - 2, S, 2);
+      }
+      if (ty === 3 && tx >= 4 && tx <= 10) {
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(sx, sy, S, 2);
+      }
+      if (ty === 7 && (tx === 4 || tx === 5 || tx === 9 || tx === 10)) {
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(sx, sy + S - 2, S, 2);
+      }
+      if (tx === 4 && ty >= 3 && ty <= 7) {
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(sx, sy, 2, S);
+      }
+      if (tx === 10 && ty >= 3 && ty <= 7) {
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(sx + S - 2, sy, 2, S);
+      }
+      if (tx === 6 && ty >= 8 && ty <= 11) {
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(sx, sy, 2, S);
+      }
+      if (tx === 8 && ty >= 8 && ty <= 11) {
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(sx + S - 2, sy, 2, S);
+      }
+      // Mid-court starlight line & original 4-point Astral Star emblem (NO Poké Ball!)
+      if (ty === 5 && tx >= 4 && tx <= 10) {
+        ctx.fillStyle = `rgba(56, 189, 248, ${glow + 0.25})`;
+        ctx.fillRect(sx, sy + 14, S, 4);
+      }
+      if (tx === 7 && ty === 5) {
+        ctx.fillStyle = '#0F172A';
+        ctx.fillRect(sx + 4, sy + 4, 24, 24);
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(sx + 14, sy + 5, 4, 22);
+        ctx.fillRect(sx + 5, sy + 14, 22, 4);
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(sx + 10, sy + 10, 12, 12);
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(sx + 13, sy + 13, 6, 6);
+      }
+      return;
+    }
+
     if (tile === 'rug') {
-      if (map.id === 'pokecenter') {
-        ctx.fillStyle = '#DC2626';
+      if (map.id === 'healstation') {
+        ctx.fillStyle = '#0F766E';
         ctx.fillRect(sx + 1, sy + 1, S - 2, S - 2);
-        ctx.fillStyle = '#FCA5A5';
+        ctx.fillStyle = '#5EEAD4';
         ctx.fillRect(sx + 3, sy + 3, S - 6, S - 6);
-        ctx.fillStyle = '#EF4444';
+        ctx.fillStyle = '#14B8A6';
         ctx.fillRect(sx + 5, sy + 5, S - 10, S - 10);
       } else if (map.id === 'cafe') {
         ctx.fillStyle = '#7C2D12';
@@ -170,22 +247,22 @@ function drawTileGen5(
         ctx.fillStyle = '#9A3412';
         ctx.fillRect(sx + 5, sy + 5, S - 10, S - 10);
       } else {
-        ctx.fillStyle = '#991B1B';
+        ctx.fillStyle = '#1E3A8A';
         ctx.fillRect(sx + 1, sy + 1, S - 2, S - 2);
         ctx.fillStyle = '#F59E0B';
         ctx.fillRect(sx + 3, sy + 3, S - 6, S - 6);
-        ctx.fillStyle = '#B91C1C';
+        ctx.fillStyle = '#2563EB';
         ctx.fillRect(sx + 5, sy + 5, S - 10, S - 10);
       }
       return;
     }
 
     if (tile === 'exit_mat') {
-      ctx.fillStyle = '#B91C1C';
+      ctx.fillStyle = '#0F766E';
       ctx.fillRect(sx + 2, sy + 6, S - 4, S - 10);
-      ctx.fillStyle = '#EF4444';
+      ctx.fillStyle = '#14B8A6';
       ctx.fillRect(sx + 4, sy + 8, S - 8, S - 14);
-      ctx.fillStyle = '#38BDF8';
+      ctx.fillStyle = '#FACC15';
       ctx.fillRect(sx + 4, sy + 8, S - 8, 2);
       ctx.fillRect(sx + 4, sy + S - 8, S - 8, 2);
       return;
@@ -223,7 +300,13 @@ function drawTileGen5(
     return;
   }
 
-  if (tile === 'plaza_stone' || tile === 'lamp' || tile === 'bench' || tile === 'planter') {
+  if (
+    tile === 'plaza_stone' ||
+    tile === 'lamp' ||
+    tile === 'bench' ||
+    tile === 'planter' ||
+    tile === 'arena_statue'
+  ) {
     ctx.fillStyle = (tx + ty) % 2 === 0 ? '#97A3B4' : '#8D99AB';
     ctx.fillRect(sx, sy, S, S);
     ctx.fillStyle = '#758294';
@@ -309,10 +392,10 @@ function drawIndoorFixture(
 ) {
   const S = TILE_SIZE;
   if (tile === 'counter' || tile === 'heal_pad') {
-    const isMart = map.id === 'pokemart';
+    const isShop = map.id === 'itemshop';
     const isCafe = map.id === 'cafe';
-    const topColor = isCafe ? '#92400E' : isMart ? '#2563EB' : '#DC2626';
-    const topHi = isCafe ? '#B45309' : isMart ? '#60A5FA' : '#F87171';
+    const topColor = isCafe ? '#92400E' : isShop ? '#4338CA' : '#0D9488';
+    const topHi = isCafe ? '#B45309' : isShop ? '#818CF8' : '#5EEAD4';
     const bodyColor = isCafe ? '#5C341D' : '#E2E8F0';
     const bodyShade = isCafe ? '#3D2111' : '#94A3B8';
 
@@ -331,15 +414,15 @@ function drawIndoorFixture(
 
     if (tile === 'heal_pad') {
       const glow = 0.5 + 0.5 * Math.sin(timeSec * 5);
-      ctx.fillStyle = '#141820';
+      ctx.fillStyle = '#042F2E';
       ctx.fillRect(sx + 6, sy + 4, 20, 10);
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#CCFBF1';
       ctx.fillRect(sx + 8, sy + 5, 16, 8);
-      ctx.fillStyle = glow > 0.5 ? '#38BDF8' : '#EF4444';
-      ctx.fillRect(sx + 10, sy + 7, 4, 4);
-      ctx.fillRect(sx + 18, sy + 7, 4, 4);
+      // Glowing emerald-cyan star-cross healing pad
+      ctx.fillStyle = glow > 0.5 ? '#10B981' : '#38BDF8';
+      ctx.fillRect(sx + 14, sy + 6, 4, 6);
+      ctx.fillRect(sx + 12, sy + 8, 8, 2);
     } else if (isCafe && tx === 5) {
-      // Espresso machine on café counter
       ctx.fillStyle = '#1E293B';
       ctx.fillRect(sx + 8, sy - 4, 16, 12);
       ctx.fillStyle = '#CBD5E1';
@@ -347,20 +430,20 @@ function drawIndoorFixture(
       ctx.fillStyle = '#38BDF8';
       ctx.fillRect(sx + 12, sy, 4, 3);
     } else if (isCafe && tx === 7) {
-      // Display case of Casteliacones
+      // Display case of Starlight Gelatos
       ctx.fillStyle = '#E0F2FE';
       ctx.fillRect(sx + 6, sy - 2, 20, 10);
       ctx.fillStyle = '#FDE68A';
       ctx.fillRect(sx + 9, sy + 3, 4, 4);
       ctx.fillRect(sx + 17, sy + 3, 4, 4);
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#38BDF8';
       ctx.fillRect(sx + 9, sy, 4, 3);
       ctx.fillRect(sx + 17, sy, 4, 3);
     }
     return;
   }
 
-  if (tile === 'pc_terminal') {
+  if (tile === 'terminal') {
     const pulse = Math.sin(timeSec * 4) > 0;
     ctx.fillStyle = 'rgba(10, 15, 24, 0.25)';
     ctx.fillRect(sx + 4, sy + 26, 24, 5);
@@ -368,15 +451,13 @@ function drawIndoorFixture(
     ctx.fillRect(sx + 4, sy - 6, 24, 34);
     ctx.fillStyle = '#CBD5E1';
     ctx.fillRect(sx + 6, sy - 4, 20, 30);
-    // Screen bezel
     ctx.fillStyle = '#1E293B';
     ctx.fillRect(sx + 8, sy - 2, 16, 14);
-    ctx.fillStyle = pulse ? '#38BDF8' : '#0EA5E9';
+    ctx.fillStyle = pulse ? '#2DD4BF' : '#0D9488';
     ctx.fillRect(sx + 9, sy - 1, 14, 12);
-    ctx.fillStyle = '#E0F2FE';
+    ctx.fillStyle = '#CCFBF1';
     ctx.fillRect(sx + 11, sy + 1, 8, 2);
     ctx.fillRect(sx + 11, sy + 5, 10, 2);
-    // Keyboard & power LED
     ctx.fillStyle = '#64748B';
     ctx.fillRect(sx + 8, sy + 15, 16, 5);
     ctx.fillStyle = '#22C55E';
@@ -384,21 +465,19 @@ function drawIndoorFixture(
     return;
   }
 
-  if (tile === 'mart_shelf') {
+  if (tile === 'shop_shelf') {
     ctx.fillStyle = 'rgba(10, 15, 24, 0.25)';
     ctx.fillRect(sx + 2, sy + 27, 28, 4);
     ctx.fillStyle = '#0F172A';
     ctx.fillRect(sx + 1, sy - 6, 30, 34);
-    ctx.fillStyle = '#2563EB';
+    ctx.fillStyle = '#4338CA';
     ctx.fillRect(sx + 2, sy - 5, 28, 6);
     ctx.fillStyle = '#E2E8F0';
     ctx.fillRect(sx + 2, sy + 1, 28, 24);
-    // Shelf dividers
     ctx.fillStyle = '#64748B';
     ctx.fillRect(sx + 2, sy + 9, 28, 2);
     ctx.fillRect(sx + 2, sy + 18, 28, 2);
-    // Stocked items: Pokéballs & Potions
-    const colors = ['#EF4444', '#3B82F6', '#EC4899', '#22C55E'];
+    const colors = ['#38BDF8', '#10B981', '#FACC15', '#818CF8'];
     for (let i = 0; i < 4; i++) {
       ctx.fillStyle = colors[(i + tx) % colors.length];
       ctx.fillRect(sx + 4 + i * 6, sy + 3, 5, 6);
@@ -418,7 +497,7 @@ function drawIndoorFixture(
     ctx.fillStyle = '#3B2314';
     ctx.fillRect(sx + 5, sy - 2, 22, 10);
     ctx.fillRect(sx + 5, sy + 12, 22, 10);
-    const bookColors = ['#DC2626', '#2563EB', '#16A34A', '#EAB308', '#9333EA'];
+    const bookColors = ['#0D9488', '#2563EB', '#16A34A', '#EAB308', '#9333EA'];
     for (let i = 0; i < 5; i++) {
       ctx.fillStyle = bookColors[(i + tx) % bookColors.length];
       ctx.fillRect(sx + 6 + i * 4, sy - 1, 3, 9);
@@ -434,20 +513,18 @@ function drawIndoorFixture(
     ctx.fillStyle = '#8B5A3C';
     ctx.fillRect(sx + 4, sy + 1, 24, S - 2);
     if (ty === 2) {
-      // Headboard & crisp white pillow
       ctx.fillStyle = '#5C3A21';
       ctx.fillRect(sx + 3, sy - 4, 26, 8);
       ctx.fillStyle = '#F8FAFC';
       ctx.fillRect(sx + 6, sy + 6, 20, 12);
       ctx.fillStyle = '#CBD5E1';
       ctx.fillRect(sx + 6, sy + 16, 20, 3);
-      ctx.fillStyle = '#DC2626';
+      ctx.fillStyle = '#0D9488';
       ctx.fillRect(sx + 5, sy + 20, 22, 12);
     } else {
-      // Red quilt & folded white trim
-      ctx.fillStyle = '#EF4444';
+      ctx.fillStyle = '#14B8A6';
       ctx.fillRect(sx + 5, sy, 22, 24);
-      ctx.fillStyle = '#FCA5A5';
+      ctx.fillStyle = '#99F6E4';
       ctx.fillRect(sx + 5, sy + 4, 22, 4);
       ctx.fillStyle = '#5C3A21';
       ctx.fillRect(sx + 3, sy + 25, 26, 5);
@@ -459,12 +536,10 @@ function drawIndoorFixture(
     const flicker = Math.floor(timeSec * 3) % 2 === 0;
     ctx.fillStyle = 'rgba(10, 15, 24, 0.25)';
     ctx.fillRect(sx + 3, sy + 27, 26, 4);
-    // Cabinet stand
     ctx.fillStyle = '#2A1810';
     ctx.fillRect(sx + 3, sy + 10, 26, 18);
     ctx.fillStyle = '#7C4D2B';
     ctx.fillRect(sx + 5, sy + 12, 22, 14);
-    // Screen housing
     ctx.fillStyle = '#0F172A';
     ctx.fillRect(sx + 4, sy - 6, 24, 18);
     ctx.fillStyle = flicker ? '#38BDF8' : '#60A5FA';
@@ -477,26 +552,25 @@ function drawIndoorFixture(
   }
 
   if (tile === 'table') {
-    const isCenter = map.id === 'pokecenter';
+    const isStation = map.id === 'healstation';
     ctx.fillStyle = 'rgba(10, 15, 24, 0.26)';
     ctx.fillRect(sx + 2, sy + 23, 28, 6);
-    ctx.fillStyle = isCenter ? '#1E293B' : '#2A1810';
+    ctx.fillStyle = isStation ? '#134E4A' : '#2A1810';
     ctx.fillRect(sx + 2, sy + 4, 28, 22);
-    ctx.fillStyle = isCenter ? '#F1F5F9' : '#B47B48';
+    ctx.fillStyle = isStation ? '#F1F5F9' : '#B47B48';
     ctx.fillRect(sx + 4, sy + 6, 24, 14);
-    ctx.fillStyle = isCenter ? '#CBD5E1' : '#85532B';
+    ctx.fillStyle = isStation ? '#CBD5E1' : '#85532B';
     ctx.fillRect(sx + 4, sy + 20, 24, 4);
-    // Coffee mug or notebook detail
-    ctx.fillStyle = map.id === 'cafe' ? '#F8FAFC' : '#38BDF8';
+    ctx.fillStyle = map.id === 'cafe' ? '#F8FAFC' : '#2DD4BF';
     ctx.fillRect(sx + 12, sy + 10, 6, 5);
     return;
   }
 
   if (tile === 'sofa') {
     const cushion =
-      map.id === 'pokecenter' ? '#EF4444' : map.id === 'cafe' ? '#B45309' : '#2563EB';
+      map.id === 'healstation' ? '#0D9488' : map.id === 'cafe' ? '#B45309' : '#2563EB';
     const highlight =
-      map.id === 'pokecenter' ? '#F87171' : map.id === 'cafe' ? '#D97706' : '#60A5FA';
+      map.id === 'healstation' ? '#2DD4BF' : map.id === 'cafe' ? '#D97706' : '#60A5FA';
     ctx.fillStyle = 'rgba(10, 15, 24, 0.28)';
     ctx.fillRect(sx + 3, sy + 25, 26, 5);
     ctx.fillStyle = '#111827';
@@ -513,14 +587,12 @@ function drawIndoorFixture(
   if (tile === 'indoor_plant') {
     ctx.fillStyle = 'rgba(10, 15, 24, 0.28)';
     ctx.fillRect(sx + 8, sy + 25, 16, 5);
-    // Terracotta pot
     ctx.fillStyle = '#2A1810';
     ctx.fillRect(sx + 9, sy + 15, 14, 13);
     ctx.fillStyle = '#C2410C';
     ctx.fillRect(sx + 10, sy + 16, 12, 11);
     ctx.fillStyle = '#EA580C';
     ctx.fillRect(sx + 9, sy + 14, 14, 3);
-    // Lush leaves
     ctx.fillStyle = '#14532D';
     ctx.fillRect(sx + 6, sy + 1, 20, 14);
     ctx.fillStyle = '#22C55E';
@@ -528,6 +600,50 @@ function drawIndoorFixture(
     ctx.fillStyle = '#86EFAC';
     ctx.fillRect(sx + 10, sy + 3, 6, 4);
     ctx.fillRect(sx + 17, sy + 5, 4, 4);
+    return;
+  }
+
+  if (tile === 'arena_pillar') {
+    const glow = Math.sin(timeSec * 4.5 + tx + ty) > 0;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fillRect(sx + 2, sy + 24, 28, 7);
+    ctx.fillStyle = '#090D16';
+    ctx.fillRect(sx + 5, sy - 22, 22, 50);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(sx + 7, sy - 20, 18, 46);
+    ctx.fillStyle = '#64748B';
+    ctx.fillRect(sx + 9, sy - 20, 4, 46);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(sx + 4, sy - 18, 24, 4);
+    ctx.fillRect(sx + 4, sy + 22, 24, 5);
+    ctx.fillStyle = glow ? '#38BDF8' : '#0EA5E9';
+    ctx.fillRect(sx + 14, sy - 12, 4, 32);
+    ctx.fillStyle = '#E0F2FE';
+    ctx.fillRect(sx + 15, sy - 10, 2, 26);
+    return;
+  }
+
+  if (tile === 'arena_statue') {
+    ctx.fillStyle = 'rgba(8, 12, 20, 0.36)';
+    ctx.fillRect(sx + 3, sy + 24, 26, 6);
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(sx + 4, sy + 12, 24, 17);
+    ctx.fillStyle = '#64748B';
+    ctx.fillRect(sx + 6, sy + 14, 20, 13);
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(sx + 6, sy + 14, 20, 3);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(sx + 12, sy + 19, 8, 5);
+    // Carved Star-Guardian crystalline spire atop pedestal
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(sx + 8, sy - 12, 16, 25);
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillRect(sx + 10, sy - 10, 12, 21);
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(sx + 13, sy - 7, 6, 12);
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillRect(sx + 15, sy - 4, 2, 6);
+    ctx.fillRect(sx + 13, sy - 2, 6, 2);
   }
 }
 
@@ -611,18 +727,16 @@ export function renderOverworld(
     for (let tx = startTX; tx <= endTX; tx++) {
       const sx = tx * TILE_SIZE - camX;
       const sy = ty * TILE_SIZE - camY;
-      drawTileGen5(ctx, map.tiles[ty][tx], tx, ty, sx, sy, map, timeSec);
+      drawTile(ctx, map.tiles[ty][tx], tx, ty, sx, sy, map, timeSec);
     }
   }
 
-  // Animated directional portal chevrons on outdoor gates, indoor exit mats, and building entrances
   for (const portal of map.portals) {
     const sx = portal.x * TILE_SIZE - camX;
     const sy = portal.y * TILE_SIZE - camY;
     const pulse = Math.round(Math.sin(timeSec * 5) * 2);
 
     if (portal.isDoor && portal.arrowDir === 'up') {
-      // Draw welcome threshold glow & subtle upward arrow right on the tile below the door
       const matY = sy + TILE_SIZE;
       ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
       ctx.fillRect(sx + 4, matY + 2, TILE_SIZE - 8, 6);
@@ -659,20 +773,22 @@ export function renderOverworld(
     drawables.push({
       sortY: (b.y + b.h) * TILE_SIZE - 4,
       draw: () => {
-        if (b.kind === 'pokecenter') {
-          ctx.drawImage(sprites.pokecenter, bx, by - 16, bw, bh + 16);
-        } else if (b.kind === 'pokemart') {
-          ctx.drawImage(sprites.pokemart, bx, by - 16, bw, bh + 16);
+        if (b.kind === 'healstation') {
+          ctx.drawImage(sprites.healstation, bx, by - 16, bw, bh + 16);
+        } else if (b.kind === 'itemshop') {
+          ctx.drawImage(sprites.itemshop, bx, by - 16, bw, bh + 16);
         } else if (b.kind === 'residential_house') {
           ctx.drawImage(sprites.residentialHouse, bx, by - 16, bw, bh + 16);
-        } else if (b.kind === 'castelia_tower') {
-          ctx.drawImage(sprites.casteliaTower, bx, by - 32, bw, bh + 32);
+        } else if (b.kind === 'astral_arena') {
+          ctx.drawImage(sprites.astralArena, bx, by - 20, bw, bh + 20);
+        } else if (b.kind === 'city_tower') {
+          ctx.drawImage(sprites.cityTower, bx, by - 32, bw, bh + 32);
         } else {
           ctx.drawImage(sprites.cafeBoutique, bx, by - 32, bw, bh + 32);
         }
 
-        // Crisp Gen 5 building name plaque for enterable buildings
         if (b.doorX !== undefined) {
+          const isArena = b.kind === 'astral_arena';
           const label = state.lang === 'ko' ? b.labelKo : b.labelEn;
           ctx.save();
           ctx.font = 'bold 9px "Noto Sans KR", sans-serif';
@@ -680,13 +796,13 @@ export function renderOverworld(
           const boxW = textW + 12;
           const boxH = 14;
           const lx = Math.round(bx + bw / 2 - boxW / 2);
-          const ly = Math.round(by - 20);
-          ctx.fillStyle = 'rgba(14, 18, 27, 0.9)';
+          const ly = Math.round(by - (isArena ? 24 : 20));
+          ctx.fillStyle = 'rgba(14, 18, 27, 0.92)';
           ctx.fillRect(lx, ly, boxW, boxH);
-          ctx.strokeStyle = '#38BDF8';
+          ctx.strokeStyle = isArena ? '#FACC15' : '#2DD4BF';
           ctx.lineWidth = 1;
           ctx.strokeRect(lx + 0.5, ly + 0.5, boxW - 1, boxH - 1);
-          ctx.fillStyle = '#F8FAFC';
+          ctx.fillStyle = isArena ? '#FEF08A' : '#F8FAFC';
           ctx.textBaseline = 'middle';
           ctx.fillText(label, lx + 6, ly + boxH / 2 + 0.5);
           ctx.restore();
@@ -777,28 +893,31 @@ export function renderOverworld(
 
   const queuePickup = (p: PickupEntity) => {
     if (state.collectedPickups.has(p.id)) return;
-    if (p.kind === 'pc') return; // Rendered by pc_terminal fixture
+    if (p.kind === 'terminal') return;
     const underlyingTile = map.tiles[p.y]?.[p.x];
     if (p.kind === 'sign' && underlyingTile && INDOOR_FIXTURE_TILES.has(underlyingTile)) {
-      return; // Interactive indoor bookshelf / TV / mart shelf already has its own fixture art
+      return;
     }
     const sx = p.x * TILE_SIZE - camX;
     const sy = p.y * TILE_SIZE - camY;
     drawables.push({
       sortY: (p.y + 0.85) * TILE_SIZE,
       draw: () => {
-        if (p.kind === 'pokeball_item') {
+        if (p.kind === 'cube_item') {
+          // Floating Glowing Cyan-Gold Capture Cube Item Crate (NO Poké Ball!)
           const floatY = Math.round(Math.sin(timeSec * 3.5 + p.x) * 2);
-          ctx.fillStyle = '#141820';
-          ctx.fillRect(sx + 9, sy + 9 + floatY, 14, 14);
-          ctx.fillStyle = '#EF4444';
-          ctx.fillRect(sx + 10, sy + 10 + floatY, 12, 6);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(sx + 10, sy + 16 + floatY, 12, 6);
-          ctx.fillStyle = '#141820';
-          ctx.fillRect(sx + 10, sy + 15 + floatY, 12, 2);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(sx + 15, sy + 15 + floatY, 2, 2);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+          ctx.fillRect(sx + 7, sy + 23, 18, 4);
+          ctx.fillStyle = '#0F172A';
+          ctx.fillRect(sx + 9, sy + 8 + floatY, 14, 14);
+          ctx.fillStyle = '#7DD3FC';
+          ctx.fillRect(sx + 10, sy + 9 + floatY, 12, 4);
+          ctx.fillStyle = '#0284C7';
+          ctx.fillRect(sx + 10, sy + 13 + floatY, 6, 8);
+          ctx.fillStyle = '#1E293B';
+          ctx.fillRect(sx + 16, sy + 13 + floatY, 6, 8);
+          ctx.fillStyle = '#FEF08A';
+          ctx.fillRect(sx + 14, sy + 13 + floatY, 4, 4);
         } else if (p.kind === 'sign') {
           ctx.fillStyle = '#0F141D';
           ctx.fillRect(sx + 5, sy + 4, 22, 16);
@@ -818,20 +937,20 @@ export function renderOverworld(
   for (const npc of map.npcs) {
     const sx = npc.x * TILE_SIZE - camX;
     const sy = npc.y * TILE_SIZE - camY;
-    const defeated = state.defeatedTrainers.has(npc.id);
+    const defeated = state.defeatedTamers.has(npc.id);
     drawables.push({
       sortY: (npc.y + 0.92) * TILE_SIZE,
       draw: () => {
         ctx.fillStyle = 'rgba(10, 15, 24, 0.34)';
         ctx.fillRect(sx + 7, sy + 27, 18, 5);
         ctx.drawImage(sprites.npcs[npc.sprite], sx + 2, sy - 8, 28, 38);
-        if (npc.isTrainer && !defeated) {
+        if (npc.isTamer && !defeated) {
           const bounce = Math.round(Math.sin(timeSec * 5) * 2);
           ctx.fillStyle = '#0B0E14';
           ctx.fillRect(sx + 11, sy - 22 + bounce, 10, 12);
-          ctx.fillStyle = '#EF4444';
+          ctx.fillStyle = npc.isArenaMaster ? '#FACC15' : '#EF4444';
           ctx.fillRect(sx + 12, sy - 21 + bounce, 8, 10);
-          ctx.fillStyle = '#FFFFFF';
+          ctx.fillStyle = npc.isArenaMaster ? '#0B0E14' : '#FFFFFF';
           ctx.fillRect(sx + 15, sy - 19 + bounce, 2, 4);
           ctx.fillRect(sx + 15, sy - 14 + bounce, 2, 2);
         }
@@ -839,13 +958,13 @@ export function renderOverworld(
     });
   }
 
-  // Roaming Wild Pokemon for the current map (with crisp species + type identification tag)
+  // Roaming Wild Astral Monsters for the current map
   const frameIdx = Math.floor(timeSec * 3.8) % 2;
   for (const rw of state.roamingWilds) {
     if (rw.mapId !== map.id) continue;
     const sx = rw.x * TILE_SIZE - camX;
     const sy = rw.y * TILE_SIZE - camY;
-    const pair = sprites.pokemon[rw.speciesId] || sprites.pokemon.pidove;
+    const pair = sprites.monsters[rw.speciesId] || sprites.monsters.zephywing;
     const sp = pair[frameIdx];
     const spInfo = SPECIES[rw.speciesId];
     const typeInfo = spInfo ? TYPE_COLORS[spInfo.type] : TYPE_COLORS.Normal;
@@ -889,11 +1008,11 @@ export function renderOverworld(
     });
   }
 
-  // Following Partner Pokemon
+  // Following Partner Astral Monster
   {
     const px = Math.round(state.partnerX * TILE_SIZE - camX);
     const py = Math.round(state.partnerY * TILE_SIZE - camY);
-    const pair = sprites.pokemon[state.partnerSpeciesId] || sprites.pokemon.snivy;
+    const pair = sprites.monsters[state.partnerSpeciesId] || sprites.monsters.leafkit;
     const sp = pair[frameIdx];
     drawables.push({
       sortY: (state.partnerY + 0.92) * TILE_SIZE,
@@ -913,7 +1032,7 @@ export function renderOverworld(
     });
   }
 
-  // Player Trainer
+  // Player Tamer
   {
     const sx = Math.round(playerX * TILE_SIZE - camX);
     const sy = Math.round(playerY * TILE_SIZE - camY);
@@ -934,7 +1053,7 @@ export function renderOverworld(
   for (const d of drawables) d.draw();
 
   if (state.healFlashAlpha > 0) {
-    ctx.fillStyle = `rgba(186, 230, 253, ${state.healFlashAlpha})`;
+    ctx.fillStyle = `rgba(153, 246, 228, ${state.healFlashAlpha})`;
     ctx.fillRect(0, 0, viewW, viewH);
   }
 }

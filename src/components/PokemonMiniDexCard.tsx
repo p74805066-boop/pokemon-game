@@ -1,31 +1,31 @@
 import React from 'react';
 import { retroAudio } from '../game/audio';
 import { getHpStatus, SPECIES, TYPE_COLORS } from '../game/pokedex';
-import { Language, PokemonInstance } from '../game/types';
+import { Language, MonsterInstance } from '../game/types';
 import { PixelSprite } from './PixelSprite';
 
-interface PokemonMiniDexCardProps {
+interface MonsterCodexCardProps {
   lang: Language;
-  pokemon: PokemonInstance;
+  monster: MonsterInstance;
   caught?: boolean;
   isPartner?: boolean;
   compact?: boolean;
   onClose?: () => void;
 }
 
-export const PokemonMiniDexCard: React.FC<PokemonMiniDexCardProps> = ({
+export const PokemonMiniDexCard: React.FC<MonsterCodexCardProps> = ({
   lang,
-  pokemon,
+  monster,
   caught = false,
   isPartner = false,
   compact = false,
   onClose,
 }) => {
-  const sp = SPECIES[pokemon.speciesId] || SPECIES.snivy;
+  const sp = SPECIES[monster.speciesId] || SPECIES.leafkit;
   const typeInfo = TYPE_COLORS[sp.type];
-  const hpStatus = getHpStatus(pokemon.hp, pokemon.maxHp, lang);
+  const hpStatus = getHpStatus(monster.hp, monster.maxHp, lang);
   const dexStr = String(sp.dexNo).padStart(3, '0');
-  const hpPct = Math.max(0, Math.round((pokemon.hp / Math.max(1, pokemon.maxHp)) * 100));
+  const hpPct = Math.max(0, Math.round((monster.hp / Math.max(1, monster.maxHp)) * 100));
 
   const statusTag = isPartner
     ? lang === 'ko'
@@ -34,7 +34,7 @@ export const PokemonMiniDexCard: React.FC<PokemonMiniDexCardProps> = ({
     : caught
     ? lang === 'ko'
       ? '도감 등록됨'
-      : 'Caught'
+      : 'Registered'
     : lang === 'ko'
     ? '미등록 야생'
     : 'Wild';
@@ -45,7 +45,7 @@ export const PokemonMiniDexCard: React.FC<PokemonMiniDexCardProps> = ({
         compact ? 'p-2.5 w-64 sm:w-72' : 'p-3.5 sm:p-4 w-full max-w-sm'
       }`}
     >
-      {/* Top Row: Dex No, Name, Level, Type, Close */}
+      {/* Top Row: Codex No, Name, Level, Element, Close */}
       <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#323E54]">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[10px] font-pixel text-[#94A3B8] tabular-nums">
@@ -60,7 +60,7 @@ export const PokemonMiniDexCard: React.FC<PokemonMiniDexCardProps> = ({
               {lang === 'ko' ? sp.nameKo : sp.nameEn}
             </h3>
             <span className="font-pixel text-[11px] text-[#38BDF8] tabular-nums shrink-0">
-              Lv.{pokemon.level}
+              Lv.{monster.level}
             </span>
             <span
               className="font-pixel text-[9px] px-1.5 py-0.5 shrink-0"
@@ -77,7 +77,7 @@ export const PokemonMiniDexCard: React.FC<PokemonMiniDexCardProps> = ({
               retroAudio.playBlip();
               onClose();
             }}
-            aria-label={lang === 'ko' ? '도감 정보 닫기' : 'Close Pokédex card'}
+            aria-label={lang === 'ko' ? '몬스터 도감 닫기' : 'Close Monster Codex card'}
             className="gen5-btn bg-[#19202D] text-[#CBD5E1] font-bold text-[10px] px-2 py-1 cursor-pointer shrink-0 whitespace-nowrap"
           >
             {lang === 'ko' ? '닫기' : 'Close'}
@@ -88,12 +88,12 @@ export const PokemonMiniDexCard: React.FC<PokemonMiniDexCardProps> = ({
       {/* Middle Row: Sprite Preview + HP Status & Combat Stats */}
       <div className="flex items-center gap-3 my-2">
         <div className="bg-[#0E131B] border border-[#323E54] p-1.5 shrink-0 flex items-center justify-center">
-          <PixelSprite speciesId={pokemon.speciesId} size={compact ? 42 : 54} animate={true} />
+          <PixelSprite speciesId={monster.speciesId} size={compact ? 42 : 54} animate={true} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2 text-[10px] font-pixel mb-1 tabular-nums">
             <span className="text-[#CBD5E1]">
-              {lang === 'ko' ? '체력' : 'HP'} {pokemon.hp}/{pokemon.maxHp}
+              {lang === 'ko' ? '체력' : 'HP'} {monster.hp}/{monster.maxHp}
             </span>
             <span
               className="px-1 py-0.5 text-[9px] shrink-0"
@@ -109,16 +109,16 @@ export const PokemonMiniDexCard: React.FC<PokemonMiniDexCardProps> = ({
             />
           </div>
           <div className="flex items-center gap-2 text-[10px] font-pixel text-[#94A3B8] tabular-nums">
-            <span>{lang === 'ko' ? `공격 ${pokemon.atk}` : `ATK ${pokemon.atk}`}</span>
+            <span>{lang === 'ko' ? `공격 ${monster.atk}` : `ATK ${monster.atk}`}</span>
             <span aria-hidden="true">·</span>
-            <span>{lang === 'ko' ? `방어 ${pokemon.def}` : `DEF ${pokemon.def}`}</span>
+            <span>{lang === 'ko' ? `방어 ${monster.def}` : `DEF ${monster.def}`}</span>
             <span aria-hidden="true">·</span>
-            <span>{lang === 'ko' ? `스피드 ${pokemon.spd}` : `SPD ${pokemon.spd}`}</span>
+            <span>{lang === 'ko' ? `스피드 ${monster.spd}` : `SPD ${monster.spd}`}</span>
           </div>
         </div>
       </div>
 
-      {/* Short Pokédex Summary Description */}
+      {/* Monster Codex Description */}
       <p className={`text-[#CBD5E1] leading-snug ${compact ? 'text-[11px]' : 'text-xs'}`}>
         {lang === 'ko' ? sp.descKo : sp.descEn}
       </p>

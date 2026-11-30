@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { BagPartyModal } from './components/BagPartyModal';
 import { BattleView } from './components/BattleView';
+import { HallOfFameOverlay } from './components/HallOfFameOverlay';
 import { PixelSprite } from './components/PixelSprite';
 import { PokemonMiniDexCard } from './components/PokemonMiniDexCard';
 import { ShopModal } from './components/ShopModal';
+import { TouchControls } from './components/TouchControls';
 import { retroAudio } from './game/audio';
 import { getGen5Sprites } from './game/gen5Sprites';
-import { createPokemon, getHpStatus, SPECIES, TYPE_COLORS } from './game/pokedex';
+import { createMonster, getHpStatus, SPECIES, TYPE_COLORS } from './game/pokedex';
 import {
   BattleContext,
   Direction,
@@ -15,8 +17,8 @@ import {
   Inventory,
   Language,
   MapId,
+  MonsterInstance,
   NpcEntity,
-  PokemonInstance,
   PortalTransition,
 } from './game/types';
 import {
@@ -30,10 +32,10 @@ import {
 import { renderOverworld } from './game/worldRenderer';
 
 const ITEM_LABELS: Record<keyof Inventory, { ko: string; en: string }> = {
-  pokeball: { ko: '몬스터볼', en: 'Pokéball' },
-  potion: { ko: '상처약', en: 'Potion' },
-  super_potion: { ko: '좋은상처약', en: 'Super Potion' },
-  casteliacone: { ko: '구름아이스', en: 'Casteliacone' },
+  capture_cube: { ko: '캡처 큐브', en: 'Capture Cube' },
+  potion: { ko: '회복 포션', en: 'Heal Potion' },
+  super_potion: { ko: '고급 회복 포션', en: 'Hi-Potion' },
+  star_gelato: { ko: '별빛 젤라토', en: 'Starlight Gelato' },
 };
 
 const VIEW_W = 640;
@@ -48,25 +50,30 @@ interface DialogueState {
 
 export default function App() {
   const [lang, setLang] = useState<Language>('ko');
-  const [selectedStarter, setSelectedStarter] = useState<'snivy' | 'tepig' | 'oshawott'>('snivy');
+  const [selectedStarter, setSelectedStarter] = useState<'leafkit' | 'emberpup' | 'droplette'>('leafkit');
   const [screen, setScreen] = useState<GameScreenState>('TITLE_MENU');
   const [muted, setMuted] = useState(false);
 
-  const [party, setParty] = useState<PokemonInstance[]>(() => [createPokemon('snivy', 5)]);
+  const [party, setParty] = useState<MonsterInstance[]>(() => [createMonster('leafkit', 5)]);
   const [inventory, setInventory] = useState<Inventory>({
-    pokeball: 8,
+    capture_cube: 8,
     potion: 3,
     super_potion: 1,
-    casteliacone: 1,
+    star_gelato: 1,
   });
   const [coins, setCoins] = useState(200);
-  const [caughtSpecies, setCaughtSpecies] = useState<Set<string>>(() => new Set(['snivy']));
+  const [caughtSpecies, setCaughtSpecies] = useState<Set<string>>(() => new Set(['leafkit']));
   const [collectedPickups, setCollectedPickups] = useState<Set<string>>(() => new Set());
   const [claimedGifts, setClaimedGifts] = useState<Set<string>>(() => new Set());
-  const [defeatedTrainers, setDefeatedTrainers] = useState<Set<string>>(() => new Set());
+  const [defeatedTamers, setDefeatedTamers] = useState<Set<string>>(() => new Set());
+  const [hasArenaCrest, setHasArenaCrest] = useState<boolean>(false);
+  const [earnedCrest, setEarnedCrest] = useState<{ ko: string; en: string }>({
+    ko: '청람 배지',
+    en: 'Azure Crest',
+  });
 
   const [mapId, setMapId] = useState<MapId>('plaza');
-  const [zoneTitle, setZoneTitle] = useState<string>('구름시티 - 중앙 광장');
+  const [zoneTitle, setZoneTitle] = useState<string>('별빛마을 - 중앙 광장');
   const [locationBanner, setLocationBanner] = useState<{ key: number; title: string } | null>(null);
   const [mapFade, setMapFade] = useState(false);
   const [dialogue, setDialogue] = useState<DialogueState | null>(null);
@@ -76,8 +83,8 @@ export default function App() {
   const [cooldownStepsUi, setCooldownStepsUi] = useState<number>(
     INITIAL_MAPS.plaza.encounterConfig.cooldownSteps
   );
-  const [inspectedPokemon, setInspectedPokemon] = useState<{
-    pokemon: PokemonInstance;
+  const [inspectedMonster, setInspectedMonster] = useState<{
+    monster: MonsterInstance;
     isPartner?: boolean;
     caught?: boolean;
   } | null>(null);
@@ -85,11 +92,13 @@ export default function App() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
+  const battleInputRef = useRef<
+    ((action: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel') => void) | null
+  >(null);
   const sprites = getGen5Sprites();
 
   const simRef = useRef({
     mapId: 'plaza' as MapId,
-    // Spawn in Castelia City Central Plaza facing the Fountain & Red-Dome Pokemon Center
     tx: 16,
     ty: 14,
     x: 16,
@@ -120,12 +129,13 @@ export default function App() {
     dialogue,
     collectedPickups,
     claimedGifts,
-    defeatedTrainers,
+    defeatedTamers,
     caughtSpecies,
     party,
     coins,
+    hasArenaCrest,
     encounterFlash,
-    inspectedPokemon,
+    inspectedMonster,
   });
   stateRef.current = {
     screen,
@@ -133,12 +143,13 @@ export default function App() {
     dialogue,
     collectedPickups,
     claimedGifts,
-    defeatedTrainers,
+    defeatedTamers,
     caughtSpecies,
     party,
     coins,
+    hasArenaCrest,
     encounterFlash,
-    inspectedPokemon,
+    inspectedMonster,
   };
 
   const showToast = useCallback((msg: string) => {
@@ -151,7 +162,7 @@ export default function App() {
   const triggerBattle = useCallback((ctx: BattleContext) => {
     if (stateRef.current.encounterFlash) return;
     retroAudio.playEncounter();
-    setInspectedPokemon(null);
+    setInspectedMonster(null);
     setEncounterFlash(true);
     simRef.current.keysDown.clear();
     setTimeout(() => {
@@ -173,8 +184,8 @@ export default function App() {
     );
     showToast(
       stateRef.current.lang === 'ko'
-        ? '모든 포켓몬의 체력과 PP가 완전히 회복되었습니다!'
-        : 'All Pokémon restored to full HP & PP!'
+        ? '모든 크리처의 체력과 PP가 완전히 회복되었습니다!'
+        : 'All Astral Monsters restored to full HP & PP!'
     );
   }, [showToast]);
 
@@ -229,7 +240,7 @@ export default function App() {
         const nextZone = getZoneName(nextMap, portal.targetX, portal.targetY, stateRef.current.lang);
         sim.encounterCooldownSteps = nextMap.encounterConfig.cooldownSteps;
         setCooldownStepsUi(nextMap.encounterConfig.cooldownSteps);
-        setInspectedPokemon(null);
+        setInspectedMonster(null);
         setMapId(portal.targetMap);
         setZoneTitle(nextZone);
         triggerLocationBanner(nextZone);
@@ -244,19 +255,20 @@ export default function App() {
   );
 
   const startNewGameWithStarter = useCallback(
-    (starterId: 'snivy' | 'tepig' | 'oshawott') => {
+    (starterId: 'leafkit' | 'emberpup' | 'droplette') => {
       retroAudio.playBlip();
       setSelectedStarter(starterId);
-      setParty([createPokemon(starterId, 5)]);
-      setInventory({ pokeball: 8, potion: 3, super_potion: 1, casteliacone: 1 });
+      setParty([createMonster(starterId, 5)]);
+      setInventory({ capture_cube: 8, potion: 3, super_potion: 1, star_gelato: 1 });
       setCoins(200);
       setCaughtSpecies(new Set([starterId]));
       setCollectedPickups(new Set());
       setClaimedGifts(new Set());
-      setDefeatedTrainers(new Set());
+      setDefeatedTamers(new Set());
+      setHasArenaCrest(false);
       setDialogue(null);
       setBattle(null);
-      setInspectedPokemon(null);
+      setInspectedMonster(null);
       setFacingDoorPortal(null);
       setMapId('plaza');
       const initialCooldown = INITIAL_MAPS.plaza.encounterConfig.cooldownSteps;
@@ -299,8 +311,8 @@ export default function App() {
     if (st.screen !== 'OVERWORLD' || st.encounterFlash) return;
 
     retroAudio.playBlip();
-    if (st.inspectedPokemon) {
-      setInspectedPokemon(null);
+    if (st.inspectedMonster) {
+      setInspectedMonster(null);
       return;
     }
 
@@ -314,16 +326,16 @@ export default function App() {
       (rw) => rw.mapId === sim.mapId && rw.x === fx && rw.y === fy
     );
     if (facingWild) {
-      setInspectedPokemon({
-        pokemon: createPokemon(facingWild.speciesId, facingWild.level),
+      setInspectedMonster({
+        monster: createMonster(facingWild.speciesId, facingWild.level),
         caught: st.caughtSpecies.has(facingWild.speciesId),
       });
       return;
     }
 
     if (st.party[0]) {
-      setInspectedPokemon({
-        pokemon: st.party[0],
+      setInspectedMonster({
+        monster: st.party[0],
         isPartner: true,
         caught: true,
       });
@@ -334,9 +346,9 @@ export default function App() {
     const st = stateRef.current;
     if (st.screen !== 'OVERWORLD' || st.encounterFlash) return;
 
-    if (st.inspectedPokemon) {
+    if (st.inspectedMonster) {
       retroAudio.playBlip();
-      setInspectedPokemon(null);
+      setInspectedMonster(null);
       return;
     }
 
@@ -361,7 +373,6 @@ export default function App() {
     const fx2 = sim.tx + dx * 2;
     const fy2 = sim.ty + dy * 2;
 
-    // Interactive door entry/exit when pressing Space / Enter / 확인 in front of a door
     const doorPortal = map.portals.find((p) => p.isDoor && p.x === fx && p.y === fy);
     if (doorPortal) {
       performPortalTransition(doorPortal);
@@ -370,7 +381,7 @@ export default function App() {
 
     const tileAhead = map.tiles[fy]?.[fx];
     const canTalkAcrossCounter =
-      tileAhead === 'counter' || tileAhead === 'heal_pad' || tileAhead === 'wall_center';
+      tileAhead === 'counter' || tileAhead === 'heal_pad' || tileAhead === 'wall_station';
 
     const npc: NpcEntity | undefined =
       map.npcs.find((n) => n.x === fx && n.y === fy) ||
@@ -428,10 +439,10 @@ export default function App() {
             lines:
               st.lang === 'ko'
                 ? [
-                    `방금 드린 ${itemLabel.ko}은(는) 유용하게 쓰고 계신가요? 즐거운 하나지방 여행 되세요!`,
+                    `방금 드린 ${itemLabel.ko}은(는) 유용하게 쓰고 계신가요? 즐거운 아스트리아 모험 되세요!`,
                   ]
                 : [
-                    `Hope those ${itemLabel.en}s help on your journey! Enjoy exploring Castelia City!`,
+                    `Hope those ${itemLabel.en}s help on your journey! Enjoy exploring Starlight Town!`,
                   ],
             index: 0,
           });
@@ -439,18 +450,21 @@ export default function App() {
         return;
       }
 
-      if (npc.isTrainer && !st.defeatedTrainers.has(npc.id)) {
+      if (npc.isTamer && !st.defeatedTamers.has(npc.id)) {
         setDialogue({
           speaker,
           lines: st.lang === 'ko' ? npc.dialogueKo : npc.dialogueEn,
           index: 0,
           onComplete: () => {
-            const team = (npc.trainerTeam || []).map((t) => createPokemon(t.speciesId, t.level));
+            const team = (npc.tamerTeam || []).map((t) => createMonster(t.speciesId, t.level));
             triggerBattle({
-              kind: 'trainer',
-              trainerId: npc.id,
-              trainerNameEn: npc.nameEn,
-              trainerNameKo: npc.nameKo,
+              kind: 'tamer',
+              isArenaMaster: npc.isArenaMaster,
+              crestNameKo: npc.crestNameKo,
+              crestNameEn: npc.crestNameEn,
+              tamerId: npc.id,
+              tamerNameEn: npc.nameEn,
+              tamerNameKo: npc.nameKo,
               enemyTeam: team,
               enemyIndex: 0,
               rewardCoins: npc.rewardCoins || 350,
@@ -461,14 +475,30 @@ export default function App() {
       }
 
       const postLines =
-        npc.isTrainer && st.defeatedTrainers.has(npc.id)
-          ? npc.id === 'trainer_hilda'
+        npc.isTamer && st.defeatedTamers.has(npc.id)
+          ? npc.isArenaMaster
             ? st.lang === 'ko'
-              ? ['대단한 실력이야! 동쪽의 태엽 동굴에도 희귀한 포켓몬들이 기다리고 있을 거야.']
-              : ['Awesome battle! You should explore Clockwork Cave to the east of the plaza too!']
+              ? [
+                  '청람 배지를 거머쥔 챔피언답게 정말 눈부신 실력이었어! 앞으로도 파트너 크리처와 함께 아스트리아 대륙을 자유롭게 모험해 줘.',
+                ]
+              : [
+                  'You truly shine like a Hall of Legends Champion! Keep exploring Astria alongside your partner creature!',
+                ]
+            : npc.id === 'tamer_yuna'
+            ? st.lang === 'ko'
+              ? [
+                  '대단한 실력이야! 이대로 서쪽 청람시티 아스트랄 아레나 마스터에게도 꼭 도전해 봐!',
+                ]
+              : [
+                  'Awesome battle! Head west into Azure City and challenge the Astral Arena next!',
+                ]
             : st.lang === 'ko'
-            ? ['정말 인상적인 배틀이었어. 1번 도로나 태엽 동굴에서도 새로운 포켓몬을 만나봐!']
-            : ['Impressive battle! Try exploring Route 1 to the west or Clockwork Cave to the east!']
+            ? [
+                '정말 인상적인 대결이었어. 서쪽 산들바람 들판길을 지나 청람시티 아레나에도 도전해 봐!',
+              ]
+            : [
+                'Impressive match! Travel west along Breezy Meadow Trail to challenge the Azure City Arena!',
+              ]
           : st.lang === 'ko'
           ? npc.dialogueKo
           : npc.dialogueEn;
@@ -481,7 +511,7 @@ export default function App() {
       (p) => p.x === fx && p.y === fy && !st.collectedPickups.has(p.id)
     );
     if (pickup) {
-      if (pickup.kind === 'pc') {
+      if (pickup.kind === 'terminal') {
         retroAudio.playBlip();
         const leadName = st.party[0]
           ? st.lang === 'ko'
@@ -489,27 +519,36 @@ export default function App() {
             : SPECIES[st.party[0].speciesId]?.nameEn
           : '-';
         setDialogue({
-          speaker: st.lang === 'ko' ? pickup.titleKo || '송화의 PC' : pickup.titleEn || "Amanita's PC",
+          speaker:
+            st.lang === 'ko'
+              ? pickup.titleKo || '모험가 단말기'
+              : pickup.titleEn || 'Explorer Terminal',
           lines:
             st.lang === 'ko'
               ? [
-                  `${pickup.textKo} 현재 파티 ${st.party.length}마리 (대표: ${leadName}) · 도감 등록 ${st.caughtSpecies.size}/8종 · 소지금 ${st.coins}원.`,
-                  '메뉴 [M]에서 파티 순서를 바꾸거나 포켓몬 도감 정보를 자세히 확인할 수 있습니다.',
+                  `${pickup.textKo} 현재 파티 ${st.party.length}마리 (대표: ${leadName}) · 몬스터 도감 ${st.caughtSpecies.size}/8종 · 소지금 ${st.coins}G.`,
+                  '메뉴 [M]에서 파티 순서를 바꾸거나 몬스터 도감 정보를 자세히 확인할 수 있습니다.',
                 ]
               : [
-                  `${pickup.textEn} Party: ${st.party.length} (Lead: ${leadName}) · Pokédex: ${st.caughtSpecies.size}/8 · Coins: ${st.coins}P.`,
-                  'Open Menu [M] anytime to reorder your party or review Pokédex entries.',
+                  `${pickup.textEn} Party: ${st.party.length} (Lead: ${leadName}) · Monster Codex: ${st.caughtSpecies.size}/8 · Gold: ${st.coins}G.`,
+                  'Open Menu [M] anytime to reorder your party or review Monster Codex entries.',
                 ],
           index: 0,
         });
       } else if (pickup.kind === 'sign') {
         retroAudio.playBlip();
+        const extraChampSuffix =
+          pickup.id === 'arena_statue_plaque' && st.hasArenaCrest
+            ? st.lang === 'ko'
+              ? ', 테이머 (당신 ★)'
+              : ', Tamer (YOU ★)'
+            : '';
         setDialogue({
           speaker:
             st.lang === 'ko'
               ? pickup.titleKo || '지역 안내판'
               : pickup.titleEn || 'Area Directory',
-          lines: [st.lang === 'ko' ? pickup.textKo : pickup.textEn],
+          lines: [`${st.lang === 'ko' ? pickup.textKo : pickup.textEn}${extraChampSuffix}`],
           index: 0,
         });
       } else if (pickup.itemId) {
@@ -527,6 +566,80 @@ export default function App() {
     }
   }, [healWholeParty, performPortalTransition, showToast, triggerBattle]);
 
+  const cycleStarter = useCallback((delta: -1 | 1) => {
+    const order: ('leafkit' | 'emberpup' | 'droplette')[] = ['leafkit', 'emberpup', 'droplette'];
+    retroAudio.playBlip();
+    setSelectedStarter((prev) => order[(order.indexOf(prev) + delta + order.length) % order.length]);
+  }, []);
+
+  const handleActionA = useCallback(() => {
+    const st = stateRef.current;
+    if (st.screen === 'TITLE_MENU') {
+      startNewGameWithStarter(selectedStarter);
+      return;
+    }
+    if (st.screen === 'BATTLE') {
+      battleInputRef.current?.('confirm');
+      return;
+    }
+    if (st.screen === 'GAME_CLEAR') {
+      retroAudio.playBlip();
+      setScreen('OVERWORLD');
+      return;
+    }
+    handleInteract();
+  }, [handleInteract, selectedStarter, startNewGameWithStarter]);
+
+  const handleActionB = useCallback(() => {
+    const st = stateRef.current;
+    if (st.screen === 'BATTLE') {
+      battleInputRef.current?.('cancel');
+      return;
+    }
+    if (st.inspectedMonster) {
+      retroAudio.playBlip();
+      setInspectedMonster(null);
+      return;
+    }
+    if (st.screen === 'MENU_MODAL' || st.screen === 'SHOP_MODAL') {
+      retroAudio.playBlip();
+      setScreen('OVERWORLD');
+      return;
+    }
+    if (st.screen === 'OVERWORLD') {
+      if (st.dialogue) {
+        handleInteract();
+        return;
+      }
+      retroAudio.playBlip();
+      setScreen('MENU_MODAL');
+    }
+  }, [handleInteract]);
+
+  const handleDirectionInput = useCallback(
+    (dir: Direction, pressed: boolean) => {
+      const keyMap: Record<Direction, string> = {
+        up: 'arrowup',
+        down: 'arrowdown',
+        left: 'arrowleft',
+        right: 'arrowright',
+      };
+      const mapped = keyMap[dir];
+      if (pressed) {
+        simRef.current.keysDown.add(mapped);
+        const st = stateRef.current;
+        if (st.screen === 'TITLE_MENU' && (dir === 'left' || dir === 'right')) {
+          cycleStarter(dir === 'left' ? -1 : 1);
+        } else if (st.screen === 'BATTLE') {
+          battleInputRef.current?.(dir);
+        }
+      } else {
+        simRef.current.keysDown.delete(mapped);
+      }
+    },
+    [cycleStarter]
+  );
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
@@ -534,9 +647,24 @@ export default function App() {
         e.preventDefault();
       }
 
+      if (stateRef.current.screen === 'BATTLE') {
+        return;
+      }
+
+      if (stateRef.current.screen === 'TITLE_MENU') {
+        if (key === 'arrowleft' || key === 'a') {
+          cycleStarter(-1);
+          return;
+        }
+        if (key === 'arrowright' || key === 'd') {
+          cycleStarter(1);
+          return;
+        }
+      }
+
       if (key === 'escape') {
-        if (stateRef.current.inspectedPokemon) {
-          setInspectedPokemon(null);
+        if (stateRef.current.inspectedMonster) {
+          setInspectedMonster(null);
           return;
         }
         if (
@@ -552,9 +680,7 @@ export default function App() {
         (key === 'b' || key === 'm') &&
         (stateRef.current.screen === 'OVERWORLD' || stateRef.current.screen === 'MENU_MODAL')
       ) {
-        retroAudio.playBlip();
-        setInspectedPokemon(null);
-        setScreen((prev) => (prev === 'MENU_MODAL' ? 'OVERWORLD' : 'MENU_MODAL'));
+        handleActionB();
         return;
       }
 
@@ -564,11 +690,7 @@ export default function App() {
       }
 
       if (key === ' ' || key === 'enter') {
-        if (stateRef.current.screen === 'TITLE_MENU') {
-          startNewGameWithStarter(selectedStarter);
-          return;
-        }
-        handleInteract();
+        handleActionA();
         return;
       }
 
@@ -585,7 +707,7 @@ export default function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [handleInteract, inspectOnDemand, selectedStarter, startNewGameWithStarter]);
+  }, [cycleStarter, handleActionA, handleActionB, inspectOnDemand]);
 
   useEffect(() => {
     const sim = simRef.current;
@@ -650,7 +772,6 @@ export default function App() {
             const nextZone = getZoneName(map, sim.tx, sim.ty, st.lang);
             setZoneTitle((prev) => (prev !== nextZone ? nextZone : prev));
 
-            // Check multi-map portal transitions (Buildings, Route 1, Clockwork Cave, Central Plaza)
             const portal = map.portals.find((p) => p.x === sim.tx && p.y === sim.ty);
             if (portal) {
               performPortalTransition(portal);
@@ -674,7 +795,7 @@ export default function App() {
                 setCooldownStepsUi(sim.encounterCooldownSteps);
                 triggerBattle({
                   kind: 'wild',
-                  enemyTeam: [createPokemon(hitWild.speciesId, hitWild.level)],
+                  enemyTeam: [createMonster(hitWild.speciesId, hitWild.level)],
                   enemyIndex: 0,
                   roamingUid: hitWild.uid,
                   rewardCoins: 50,
@@ -694,12 +815,12 @@ export default function App() {
                       sim.ty >= z.minY &&
                       sim.ty <= z.maxY
                   ) || map.zones[map.zones.length - 1];
-                const pool = zone?.speciesPool || [{ speciesId: 'pidove', minLv: 4, maxLv: 5 }];
+                const pool = zone?.speciesPool || [{ speciesId: 'zephywing', minLv: 4, maxLv: 5 }];
                 const pick = pool[Math.floor(Math.random() * pool.length)];
                 const lv = pick.minLv + Math.floor(Math.random() * (pick.maxLv - pick.minLv + 1));
                 triggerBattle({
                   kind: 'wild',
-                  enemyTeam: [createPokemon(pick.speciesId, lv)],
+                  enemyTeam: [createMonster(pick.speciesId, lv)],
                   enemyIndex: 0,
                   rewardCoins: 50,
                 });
@@ -739,7 +860,7 @@ export default function App() {
             if (wildOnTile) {
               triggerBattle({
                 kind: 'wild',
-                enemyTeam: [createPokemon(wildOnTile.speciesId, wildOnTile.level)],
+                enemyTeam: [createMonster(wildOnTile.speciesId, wildOnTile.level)],
                 enemyIndex: 0,
                 roamingUid: wildOnTile.uid,
                 rewardCoins: 50,
@@ -770,7 +891,7 @@ export default function App() {
       if (canvas) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          const leadSpeciesId = st.party[0]?.speciesId || 'snivy';
+          const leadSpeciesId = st.party[0]?.speciesId || 'leafkit';
           renderOverworld(ctx, VIEW_W, VIEW_H, {
             map,
             lang: st.lang,
@@ -784,7 +905,7 @@ export default function App() {
             partnerDir: sim.partnerDir,
             roamingWilds: sim.roamingWilds,
             collectedPickups: st.collectedPickups,
-            defeatedTrainers: st.defeatedTrainers,
+            defeatedTamers: st.defeatedTamers,
             timeSec: now / 1000,
             healFlashAlpha: sim.healFlashAlpha,
           });
@@ -802,7 +923,10 @@ export default function App() {
     (result: {
       outcome: 'win' | 'caught' | 'run' | 'fainted';
       rewardCoins: number;
-      trainerId?: string;
+      tamerId?: string;
+      isArenaMaster?: boolean;
+      crestNameKo?: string;
+      crestNameEn?: string;
       roamingUid?: string;
     }) => {
       setBattle(null);
@@ -819,15 +943,42 @@ export default function App() {
         );
       }
 
-      if (result.trainerId && result.outcome === 'win') {
-        setDefeatedTrainers((prev) => new Set(prev).add(result.trainerId!));
-        const tNameKo = result.trainerId === 'trainer_hilda' ? '투지' : '체렌';
-        const tNameEn = result.trainerId === 'trainer_hilda' ? 'Hilda' : 'Cheren';
-        showToast(
-          lang === 'ko'
-            ? `${tNameKo}와(과)의 배틀에서 승리! 상금 ${result.rewardCoins}원 획득!`
-            : `Defeated ${tNameEn}! Earned ${result.rewardCoins}P!`
-        );
+      if (result.tamerId && result.outcome === 'win') {
+        setDefeatedTamers((prev) => new Set(prev).add(result.tamerId!));
+
+        if (result.isArenaMaster) {
+          const crestKo = result.crestNameKo || '청람 배지';
+          const crestEn = result.crestNameEn || 'Azure Crest';
+          setHasArenaCrest(true);
+          setEarnedCrest({ ko: crestKo, en: crestEn });
+          retroAudio.playVictoryFanfare();
+          setDialogue({
+            speaker: lang === 'ko' ? '아레나 마스터 서진' : 'Arena Master Seojin',
+            lines:
+              lang === 'ko'
+                ? [
+                    `눈부신 승부였어! 너와 파트너 크리처의 호흡에 완전히 매료됐는걸! 상금 ${result.rewardCoins}G를 받아 줘.`,
+                    `승리의 증표로 청람 아스트랄 아레나의 '${crestKo}'를 수여할게! 축하해, 아스트리아 명예의 전당 등록을 시작하자!`,
+                  ]
+                : [
+                    `What a dazzling match! The bond with your Astral Monsters completely blew me away! Take ${result.rewardCoins}G as your reward.`,
+                    `As proof of your triumph, I present you with the ${crestEn}! Congratulations—let us record your team in the Hall of Legends!`,
+                  ],
+            index: 0,
+            onComplete: () => {
+              retroAudio.playVictoryFanfare();
+              setScreen('GAME_CLEAR');
+            },
+          });
+        } else {
+          const tNameKo = result.tamerId === 'tamer_yuna' ? '유나' : '도윤';
+          const tNameEn = result.tamerId === 'tamer_yuna' ? 'Yuna' : 'Doyun';
+          showToast(
+            lang === 'ko'
+              ? `${tNameKo}와(과)의 대결에서 승리! 상금 ${result.rewardCoins}G 획득!`
+              : `Defeated ${tNameEn}! Earned ${result.rewardCoins}G!`
+          );
+        }
       }
 
       if (result.outcome !== 'fainted') {
@@ -837,7 +988,7 @@ export default function App() {
       }
 
       if (result.outcome === 'fainted') {
-        simRef.current.mapId = 'pokecenter';
+        simRef.current.mapId = 'healstation';
         simRef.current.tx = 6;
         simRef.current.ty = 5;
         simRef.current.x = 6;
@@ -857,26 +1008,26 @@ export default function App() {
         simRef.current.moveProgress = 1;
         simRef.current.encounterCooldownSteps = 0;
         setCooldownStepsUi(0);
-        setMapId('pokecenter');
-        const pcTitle =
-          lang === 'ko' ? '구름시티 - 포켓몬센터' : 'Castelia City - Pokémon Center';
-        setZoneTitle(pcTitle);
-        triggerLocationBanner(pcTitle);
+        setMapId('healstation');
+        const hsTitle =
+          lang === 'ko' ? '별빛마을 - 힐링 스테이션' : 'Starlight Town - Healing Station';
+        setZoneTitle(hsTitle);
+        triggerLocationBanner(hsTitle);
         healWholeParty();
       }
     },
     [healWholeParty, lang, showToast, triggerLocationBanner]
   );
 
-  const handleCatchPokemon = useCallback(
-    (caught: PokemonInstance) => {
+  const handleCatchMonster = useCallback(
+    (caught: MonsterInstance) => {
       setCaughtSpecies((prev) => {
         const next = new Set(prev).add(caught.speciesId);
         if (next.size === 8 && prev.size < 8) {
           showToast(
             lang === 'ko'
-              ? '축하합니다! 하나지방 도감 8종을 모두 완성했습니다!'
-              : 'Amazing! You completed the Unova Pokédex (8/8)!'
+              ? '축하합니다! 몬스터 도감 8종을 모두 완성했습니다!'
+              : 'Amazing! You completed the Monster Codex (8/8)!'
           );
         }
         return next;
@@ -892,23 +1043,27 @@ export default function App() {
   const leadStatus = getHpStatus(leadMon.hp, leadMon.maxHp, lang);
   const hpPercent = Math.max(0, Math.round((leadMon.hp / leadMon.maxHp) * 100));
 
-  const pressVirtualKey = (k: string, down: boolean) => {
-    if (down) simRef.current.keysDown.add(k);
-    else simRef.current.keysDown.delete(k);
-  };
+  const bLabelMode: 'menu' | 'cancel' =
+    screen === 'MENU_MODAL' ||
+    screen === 'SHOP_MODAL' ||
+    screen === 'BATTLE' ||
+    Boolean(dialogue) ||
+    Boolean(inspectedMonster)
+      ? 'cancel'
+      : 'menu';
 
   return (
-    <div className="min-h-screen w-full bg-[#0B0E14] text-[#F1F5F9] flex flex-col items-center justify-center px-3 py-4 sm:px-6">
-      {/* Sleek Gen 5 DS Header Strip */}
-      <header className="w-full max-w-[960px] flex items-center justify-between gap-4 mb-3">
+    <div className="min-h-[100dvh] w-full bg-[#0B0E14] text-[#F1F5F9] flex flex-col items-center justify-center px-2 py-2 sm:px-6 sm:py-4">
+      {/* Retro Header Strip */}
+      <header className="w-full max-w-[960px] flex items-center justify-between gap-2 sm:gap-4 mb-2 sm:mb-3">
         <div className="flex items-baseline gap-3 min-w-0">
           <h1 className="font-pixel text-base sm:text-lg tracking-tight text-white whitespace-nowrap">
-            {lang === 'ko' ? '구름시티 2.5D' : 'UNOVA 2.5D'}
+            {lang === 'ko' ? '아스트랄 크로니클 2.5D' : 'ASTRAL CHRONICLE 2.5D'}
           </h1>
           <span className="hidden sm:inline text-xs text-[#94A3B8] whitespace-nowrap">
             {lang === 'ko'
-              ? '블랙 & 화이트 스타일 하나지방 멀티 맵 RPG'
-              : 'Gen 5 Castelia City Multi-Area RPG'}
+              ? '오리지널 크리처 수집 2.5D 도트 RPG'
+              : 'Original 2.5D Pixel Creature RPG'}
           </span>
         </div>
 
@@ -972,8 +1127,14 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main 2.5D DS Viewport */}
-      <main className="relative w-full max-w-[960px] aspect-[16/10] bg-[#090C11] border-4 border-[#273142] shadow-2xl overflow-hidden">
+      {/* Main 2.5D Pixel Viewport */}
+      <main
+        className={`relative w-full max-w-[960px] bg-[#090C11] border-2 sm:border-4 border-[#273142] shadow-2xl overflow-hidden ${
+          screen === 'OVERWORLD'
+            ? 'aspect-[16/10]'
+            : 'min-h-[420px] sm:min-h-0 sm:aspect-[16/10]'
+        }`}
+      >
         <canvas
           ref={canvasRef}
           width={VIEW_W}
@@ -981,12 +1142,11 @@ export default function App() {
           className="w-full h-full block pixelated"
         />
 
-        {/* Gen 5 Dark Retro Overworld HUD */}
-        {screen !== 'BATTLE' && screen !== 'TITLE_MENU' && (
+        {/* Dark Retro Overworld HUD */}
+        {screen !== 'BATTLE' && screen !== 'TITLE_MENU' && screen !== 'GAME_CLEAR' && (
           <div className="absolute top-0 left-0 right-0 z-20 p-2.5 sm:p-3 flex items-start justify-between gap-2 pointer-events-none">
-            {/* Location Header Plaque (Gen 5 Style) */}
             <div className="gen5-plaque px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2 pointer-events-auto">
-              <span className="inline-block w-2 h-2 rotate-45 bg-[#38BDF8] shrink-0" />
+              <span className="inline-block w-2 h-2 rotate-45 bg-[#2DD4BF] shrink-0" />
               <span className="font-pixel text-[10px] sm:text-xs text-white whitespace-nowrap">
                 {zoneTitle}
               </span>
@@ -997,18 +1157,17 @@ export default function App() {
               )}
             </div>
 
-            {/* Right Cluster: Clickable Partner Status + Retro Menu Button */}
             <div className="flex items-center gap-2 pointer-events-auto">
               <button
                 onClick={() => {
                   retroAudio.playBlip();
-                  setInspectedPokemon((prev) =>
+                  setInspectedMonster((prev) =>
                     prev?.isPartner
                       ? null
-                      : { pokemon: leadMon, isPartner: true, caught: true }
+                      : { monster: leadMon, isPartner: true, caught: true }
                   );
                 }}
-                aria-label={lang === 'ko' ? '파트너 포켓몬 정보 보기' : 'Inspect partner Pokémon'}
+                aria-label={lang === 'ko' ? '파트너 크리처 도감 정보 보기' : 'Inspect partner creature'}
                 className="gen5-panel px-2.5 py-1.5 flex items-center gap-2 hover:border-[#38BDF8] cursor-pointer text-left"
               >
                 <PixelSprite speciesId={leadMon.speciesId} size={24} animate={false} />
@@ -1044,7 +1203,7 @@ export default function App() {
               <button
                 onClick={() => {
                   retroAudio.playBlip();
-                  setInspectedPokemon(null);
+                  setInspectedMonster(null);
                   setScreen((prev) => (prev === 'MENU_MODAL' ? 'OVERWORLD' : 'MENU_MODAL'));
                 }}
                 className="gen5-panel px-2.5 py-1.5 hover:border-[#38BDF8] cursor-pointer flex items-center gap-1.5"
@@ -1062,27 +1221,27 @@ export default function App() {
           </div>
         )}
 
-        {/* Overworld Mini-Pokédex Inspection Card (Partner or Nearby Wild Pokémon) */}
-        {inspectedPokemon && screen === 'OVERWORLD' && (
+        {/* On-Demand Overworld Monster Codex Inspection Card */}
+        {inspectedMonster && screen === 'OVERWORLD' && (
           <div className="absolute top-16 right-3 z-20">
             <PokemonMiniDexCard
               lang={lang}
-              pokemon={inspectedPokemon.pokemon}
-              isPartner={inspectedPokemon.isPartner}
-              caught={inspectedPokemon.caught}
+              monster={inspectedMonster.monster}
+              isPartner={inspectedMonster.isPartner}
+              caught={inspectedMonster.caught}
               compact={true}
-              onClose={() => setInspectedPokemon(null)}
+              onClose={() => setInspectedMonster(null)}
             />
           </div>
         )}
 
-        {/* Gen 5 Location Slide-In Banner on Map / Area Entry */}
+        {/* Location Slide-In Banner on Map / Area Entry */}
         {locationBanner && screen === 'OVERWORLD' && (
           <div
             key={locationBanner.key}
             className="animate-location-banner absolute top-14 left-3 z-20 gen5-plaque px-4 py-2 pointer-events-none"
           >
-            <div className="text-[10px] font-pixel text-[#38BDF8] tracking-wider mb-0.5">
+            <div className="text-[10px] font-pixel text-[#2DD4BF] tracking-wider mb-0.5">
               {lang === 'ko' ? '현재 지역' : 'AREA'}
             </div>
             <div className="font-bold text-sm sm:text-base text-white whitespace-nowrap">
@@ -1097,7 +1256,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Smooth Area Transition Fade Curtain */}
+        {/* Area Transition Fade Curtain */}
         <div
           className={`absolute inset-0 z-30 bg-[#090C11] pointer-events-none transition-opacity duration-150 ${
             mapFade ? 'opacity-100' : 'opacity-0'
@@ -1108,13 +1267,13 @@ export default function App() {
           <div className="absolute inset-0 z-40 bg-white animate-pulse pointer-events-none" />
         )}
 
-        {/* Interactive Door Entry / Exit Prompt when facing a doorway */}
+        {/* Interactive Door Entry / Exit Prompt */}
         {facingDoorPortal && !dialogue && screen === 'OVERWORLD' && (
           <button
             onClick={() => performPortalTransition(facingDoorPortal)}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 gen5-plaque px-3.5 py-1.5 flex items-center gap-2 hover:border-[#38BDF8] cursor-pointer"
+            className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 z-20 gen5-plaque px-3 py-1.5 flex items-center gap-2 hover:border-[#38BDF8] cursor-pointer"
           >
-            <span className="font-pixel text-[10px] text-[#38BDF8]">SPACE</span>
+            <span className="font-pixel text-[10px] text-[#38BDF8]">A / SPACE</span>
             <span className="text-xs sm:text-sm font-bold text-white whitespace-nowrap">
               {INDOOR_MAP_IDS.has(mapId)
                 ? lang === 'ko'
@@ -1127,7 +1286,21 @@ export default function App() {
           </button>
         )}
 
-        {/* Gen 5 Dialogue Box */}
+        {/* Semi-Transparent On-Screen Virtual D-Pad & A/B Overlay (Landscape / Tablet / Desktop Overworld) */}
+        {screen === 'OVERWORLD' && !dialogue && (
+          <div className="hidden md:block">
+            <TouchControls
+              lang={lang}
+              variant="overlay"
+              bLabelMode={bLabelMode}
+              onDirectionChange={handleDirectionInput}
+              onActionA={handleActionA}
+              onActionB={handleActionB}
+            />
+          </div>
+        )}
+
+        {/* Retro Dialogue Box */}
         {dialogue && screen === 'OVERWORLD' && (
           <div
             onClick={handleInteract}
@@ -1147,27 +1320,27 @@ export default function App() {
           </div>
         )}
 
-        {/* GEN 5 TITLE SCREEN WITH STARTER SELECTION */}
+        {/* ORIGINAL TITLE SCREEN WITH STARTER CREATURE SELECTION */}
         {screen === 'TITLE_MENU' && (
           <div className="absolute inset-0 z-30 bg-[#0B0E14]/78 flex items-center justify-center p-4">
             <div className="gen5-panel max-w-lg w-full p-5 sm:p-6 text-center">
-              <div className="font-pixel text-[10px] text-[#38BDF8] tracking-widest mb-1">
+              <div className="font-pixel text-[10px] text-[#2DD4BF] tracking-widest mb-1">
                 {lang === 'ko'
-                  ? '5세대 닌텐도 DS 스타일 RPG'
-                  : 'GENERATION 5 · NINTENDO DS INSPIRED'}
+                  ? '아스트리아 대륙 · 오리지널 2.5D 도트 RPG'
+                  : 'ASTRIA CONTINENT · ORIGINAL 2.5D PIXEL RPG'}
               </div>
               <h2 className="font-pixel text-xl sm:text-2xl text-white mb-2">
-                {lang === 'ko' ? '구름시티 중앙 광장' : 'CASTELIA CITY PLAZA'}
+                {lang === 'ko' ? '아스트랄 크로니클' : 'ASTRAL CHRONICLE'}
               </h2>
               <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed mb-4">
                 {lang === 'ko'
-                  ? '구름시티 중앙 광장의 포켓몬센터·프렌들리숍·카페·트레이너의 집 실내와 1번 도로, 태엽 동굴을 누비는 2.5D 도트 RPG! 스타팅 포켓몬을 선택해 모험을 시작하세요.'
-                  : 'Explore Castelia City Plaza, enterable buildings (Pokémon Center, Poké Mart, Café & House), Route 1 & Clockwork Cave in 2.5D DS pixel art!'}
+                  ? '별빛마을에서 출발해 산들바람 들판길을 지나 청람시티 아스트랄 아레나에 도전하세요! 첫 파트너 아스트랄 몬스터를 선택해 모험을 시작합니다.'
+                  : 'Journey from Starlight Town across Breezy Meadow Trail to challenge the Azure City Astral Arena! Choose your partner creature to begin.'}
               </p>
 
-              {/* Choose Starter */}
+              {/* Choose Original Starter Creature */}
               <div className="grid grid-cols-3 gap-2.5 mb-4">
-                {(['snivy', 'tepig', 'oshawott'] as const).map((id) => {
+                {(['leafkit', 'emberpup', 'droplette'] as const).map((id) => {
                   const sp = SPECIES[id];
                   const tInfo = TYPE_COLORS[sp.type];
                   const active = selectedStarter === id;
@@ -1180,7 +1353,7 @@ export default function App() {
                       }}
                       className={`p-2.5 border-2 flex flex-col items-center cursor-pointer transition-colors ${
                         active
-                          ? 'bg-[#222D3F] border-[#38BDF8]'
+                          ? 'bg-[#222D3F] border-[#2DD4BF]'
                           : 'bg-[#121720] border-[#2C374B] hover:border-[#556888]'
                       }`}
                     >
@@ -1201,9 +1374,9 @@ export default function App() {
 
               <button
                 onClick={() => startNewGameWithStarter(selectedStarter)}
-                className="gen5-btn w-full bg-[#1D4ED8] text-white font-bold text-sm sm:text-base py-2.5 px-6 cursor-pointer"
+                className="gen5-btn w-full bg-[#0F766E] text-white font-bold text-sm sm:text-base py-2.5 px-6 cursor-pointer"
               >
-                {lang === 'ko' ? '모험 시작하기' : 'Enter Castelia City'}
+                {lang === 'ko' ? '모험 시작하기' : 'Enter Starlight Town'}
               </button>
             </div>
           </div>
@@ -1219,8 +1392,9 @@ export default function App() {
               caughtSpecies={caughtSpecies}
               onUpdateParty={setParty}
               onUpdateInventory={setInventory}
-              onCatchPokemon={handleCatchPokemon}
+              onCatchMonster={handleCatchMonster}
               onBattleEnd={handleBattleEnd}
+              inputBridgeRef={battleInputRef}
             />
           </div>
         )}
@@ -1241,7 +1415,7 @@ export default function App() {
               });
             }}
             onUseItemOnParty={(item, idx) => {
-              const healAmt = item === 'casteliacone' ? 60 : item === 'super_potion' ? 50 : 22;
+              const healAmt = item === 'star_gelato' ? 60 : item === 'super_potion' ? 50 : 22;
               retroAudio.playHealJingle();
               setInventory((prev) => ({ ...prev, [item]: prev[item] - 1 }));
               setParty((prev) =>
@@ -1267,78 +1441,78 @@ export default function App() {
             onClose={() => setScreen('OVERWORLD')}
           />
         )}
+
+        {screen === 'GAME_CLEAR' && (
+          <HallOfFameOverlay
+            lang={lang}
+            party={party}
+            caughtCount={caughtSpecies.size}
+            coins={coins}
+            crestNameKo={earnedCrest.ko}
+            crestNameEn={earnedCrest.en}
+            onContinueExploring={() => setScreen('OVERWORLD')}
+            onPlayAgain={() => setScreen('TITLE_MENU')}
+          />
+        )}
       </main>
 
-      {/* Bottom Controls & Status Strip */}
-      <footer className="w-full max-w-[960px] mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#94A3B8]">
-        <div className="flex items-center gap-3 flex-wrap">
-          <span>
-            {lang === 'ko'
-              ? 'WASD/방향키 이동 · Space 대화/조사 · I 도감 정보 · M 메뉴'
-              : 'WASD / Arrows Move · Space Interact · I Info · M Menu'}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="font-pixel text-[#CBD5E1] tabular-nums">
-            {lang === 'ko' ? `도감 ${caughtSpecies.size}/8` : `Dex ${caughtSpecies.size}/8`}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="font-pixel text-[#38BDF8] tabular-nums">
-            {lang === 'ko' ? `${coins}원` : `${coins} P`}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="font-pixel text-[#CBD5E1] tabular-nums">
-            {lang === 'ko' ? `몬스터볼 ${inventory.pokeball}개` : `Balls x${inventory.pokeball}`}
-          </span>
+      {/* Mobile Handheld Virtual Gamepad Deck (Never overlaps canvas, dialogue, or battle buttons) */}
+      {screen !== 'GAME_CLEAR' && (
+        <div className="w-full max-w-[960px] md:hidden">
+          <TouchControls
+            lang={lang}
+            variant="deck"
+            bLabelMode={bLabelMode}
+            onDirectionChange={handleDirectionInput}
+            onActionA={handleActionA}
+            onActionB={handleActionB}
+          />
         </div>
+      )}
 
-        {screen === 'OVERWORLD' && (
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1">
+      {/* Bottom Controls & Status Strip */}
+      <footer className="w-full max-w-[960px] mt-2.5 sm:mt-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs text-[#94A3B8]">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <span className="hidden md:inline">
+            {lang === 'ko'
+              ? 'WASD/방향키 이동 · Space 대화/조사 · I 몬스터 도감 · M 메뉴'
+              : 'WASD / Arrows Move · Space Interact · I Codex · M Menu'}
+          </span>
+          <span className="hidden md:inline" aria-hidden="true">
+            ·
+          </span>
+          <span className="font-pixel text-[#CBD5E1] tabular-nums">
+            {lang === 'ko' ? `몬스터 도감 ${caughtSpecies.size}/8` : `Codex ${caughtSpecies.size}/8`}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="font-pixel text-[#38BDF8] tabular-nums">{`${coins}G`}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-pixel text-[#CBD5E1] tabular-nums">
+            {lang === 'ko'
+              ? `캡처 큐브 ${inventory.capture_cube}개`
+              : `Cubes x${inventory.capture_cube}`}
+          </span>
+          {hasArenaCrest && (
+            <>
+              <span aria-hidden="true">·</span>
               <button
-                onPointerDown={() => pressVirtualKey('arrowleft', true)}
-                onPointerUp={() => pressVirtualKey('arrowleft', false)}
-                onPointerLeave={() => pressVirtualKey('arrowleft', false)}
-                className="gen5-btn bg-[#19202D] text-white font-pixel text-xs w-8 h-8 cursor-pointer select-none"
-                aria-label={lang === 'ko' ? '왼쪽으로 이동' : 'Move Left'}
+                onClick={() => {
+                  retroAudio.playBlip();
+                  setScreen('GAME_CLEAR');
+                }}
+                className="inline-flex items-center gap-1 font-pixel text-[#FACC15] hover:underline cursor-pointer"
+                title={lang === 'ko' ? '명예의 전당 화면 다시 보기' : 'View Hall of Legends'}
               >
-                ◀
+                <img
+                  src={sprites.icons.arenaCrest}
+                  alt={lang === 'ko' ? earnedCrest.ko : earnedCrest.en}
+                  className="w-3.5 h-3.5 pixelated"
+                />
+                <span>{lang === 'ko' ? earnedCrest.ko : earnedCrest.en}</span>
               </button>
-              <button
-                onPointerDown={() => pressVirtualKey('arrowup', true)}
-                onPointerUp={() => pressVirtualKey('arrowup', false)}
-                onPointerLeave={() => pressVirtualKey('arrowup', false)}
-                className="gen5-btn bg-[#19202D] text-white font-pixel text-xs w-8 h-8 cursor-pointer select-none"
-                aria-label={lang === 'ko' ? '위로 이동' : 'Move Up'}
-              >
-                ▲
-              </button>
-              <button
-                onPointerDown={() => pressVirtualKey('arrowdown', true)}
-                onPointerUp={() => pressVirtualKey('arrowdown', false)}
-                onPointerLeave={() => pressVirtualKey('arrowdown', false)}
-                className="gen5-btn bg-[#19202D] text-white font-pixel text-xs w-8 h-8 cursor-pointer select-none"
-                aria-label={lang === 'ko' ? '아래로 이동' : 'Move Down'}
-              >
-                ▼
-              </button>
-              <button
-                onPointerDown={() => pressVirtualKey('arrowright', true)}
-                onPointerUp={() => pressVirtualKey('arrowright', false)}
-                onPointerLeave={() => pressVirtualKey('arrowright', false)}
-                className="gen5-btn bg-[#19202D] text-white font-pixel text-xs w-8 h-8 cursor-pointer select-none"
-                aria-label={lang === 'ko' ? '오른쪽으로 이동' : 'Move Right'}
-              >
-                ▶
-              </button>
-            </div>
-            <button
-              onClick={handleInteract}
-              className="gen5-btn bg-[#1D4ED8] text-white font-pixel text-xs px-3 h-8 cursor-pointer select-none"
-            >
-              {lang === 'ko' ? '확인' : 'A'}
-            </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </footer>
     </div>
   );

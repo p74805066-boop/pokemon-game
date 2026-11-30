@@ -2,19 +2,19 @@ import React, { useState } from 'react';
 import { retroAudio } from '../game/audio';
 import { getGen5Sprites } from '../game/gen5Sprites';
 import { getHpStatus, SPECIES, TYPE_COLORS } from '../game/pokedex';
-import { Inventory, Language, PokemonInstance } from '../game/types';
+import { Inventory, Language, MonsterInstance } from '../game/types';
 import { PixelSprite } from './PixelSprite';
 import { PokemonMiniDexCard } from './PokemonMiniDexCard';
 
 interface BagPartyModalProps {
   lang: Language;
-  party: PokemonInstance[];
+  party: MonsterInstance[];
   inventory: Inventory;
   coins: number;
   caughtSpecies: Set<string>;
   currentLocation: string;
   onSetLead: (index: number) => void;
-  onUseItemOnParty: (item: 'potion' | 'super_potion' | 'casteliacone', partyIndex: number) => void;
+  onUseItemOnParty: (item: 'potion' | 'super_potion' | 'star_gelato', partyIndex: number) => void;
   onClose: () => void;
 }
 
@@ -31,7 +31,7 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
 }) => {
   const sprites = getGen5Sprites();
   const [selectedHealItem, setSelectedHealItem] = useState<
-    'potion' | 'super_potion' | 'casteliacone' | null
+    'potion' | 'super_potion' | 'star_gelato' | null
   >(null);
   const [inspectedUid, setInspectedUid] = useState<string | null>(null);
   const inspectedMon = party.find((m) => m.uid === inspectedUid) || null;
@@ -39,17 +39,19 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
   return (
     <div className="absolute inset-0 z-30 bg-black/75 flex items-center justify-center p-3 sm:p-5">
       <div className="gen5-panel w-full max-w-2xl max-h-full overflow-y-auto p-4 text-[#F1F5F9]">
-        {/* Sleek Gen 5 Menu Header */}
+        {/* Menu Header */}
         <div className="flex items-center justify-between gap-4 pb-3 border-b border-[#3C4A62] mb-4">
           <div className="flex items-center gap-3">
             <img src={sprites.icons.bag} alt="Bag" className="w-8 h-8 pixelated" />
             <div>
               <h2 className="font-bold text-base sm:text-lg leading-tight">
-                {lang === 'ko' ? '라이브캐스터 메뉴 · 파티 & 가방' : 'Xtransceiver Menu · Party & Bag'}
+                {lang === 'ko' ? '아스트랄 링크 · 파티 & 가방' : 'Astral Link · Party & Bag'}
               </h2>
               <div className="text-xs text-[#38BDF8] font-pixel tabular-nums">
-                {currentLocation} · {coins}원 ·{' '}
-                {lang === 'ko' ? `하나도감 ${caughtSpecies.size}/8` : `Unova Dex ${caughtSpecies.size}/8`}
+                {currentLocation} · {coins}G ·{' '}
+                {lang === 'ko'
+                  ? `몬스터 도감 ${caughtSpecies.size}/8`
+                  : `Monster Codex ${caughtSpecies.size}/8`}
               </div>
             </div>
           </div>
@@ -68,18 +70,22 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
         <div className="mb-4">
           <div className="text-xs font-bold text-[#94A3B8] mb-2">
             {lang === 'ko'
-              ? '가방 소지품 (회복 아이템을 선택한 뒤 아래 포켓몬을 클릭하세요)'
-              : 'Items (Select a healing item, then click a Pokémon below)'}
+              ? '가방 소지품 (회복 아이템을 선택한 뒤 아래 크리처를 클릭하세요)'
+              : 'Items (Select a healing item, then click a creature below)'}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="bg-[#121720] border border-[#323E54] p-2.5 flex items-center gap-2.5">
-              <img src={sprites.icons.pokeball} alt="몬스터볼" className="w-7 h-7 pixelated shrink-0" />
+              <img
+                src={sprites.icons.captureCube}
+                alt={lang === 'ko' ? '캡처 큐브' : 'Capture Cube'}
+                className="w-7 h-7 pixelated shrink-0"
+              />
               <div className="min-w-0">
                 <div className="text-xs font-bold truncate">
-                  {lang === 'ko' ? '몬스터볼' : 'Pokéball'}
+                  {lang === 'ko' ? '캡처 큐브' : 'Capture Cube'}
                 </div>
                 <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
-                  {inventory.pokeball}개
+                  {lang === 'ko' ? `${inventory.capture_cube}개` : `x${inventory.capture_cube}`}
                 </div>
               </div>
             </div>
@@ -98,13 +104,13 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
                   : 'bg-[#121720] border-[#323E54] hover:border-[#5D7294]'
               }`}
             >
-              <img src={sprites.icons.potion} alt="상처약" className="w-7 h-7 pixelated shrink-0" />
+              <img src={sprites.icons.potion} alt="회복 포션" className="w-7 h-7 pixelated shrink-0" />
               <div className="min-w-0">
                 <div className="text-xs font-bold truncate">
-                  {lang === 'ko' ? '상처약 (+22)' : 'Potion (+22)'}
+                  {lang === 'ko' ? '회복 포션 (+22)' : 'Heal Potion'}
                 </div>
                 <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
-                  {inventory.potion}개
+                  {lang === 'ko' ? `${inventory.potion}개` : `x${inventory.potion}`}
                 </div>
               </div>
             </button>
@@ -127,46 +133,46 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
             >
               <img
                 src={sprites.icons.superPotion}
-                alt="좋은상처약"
+                alt="고급 회복 포션"
                 className="w-7 h-7 pixelated shrink-0"
               />
               <div className="min-w-0">
                 <div className="text-xs font-bold truncate">
-                  {lang === 'ko' ? '좋은상처약 (+50)' : 'Super Potion'}
+                  {lang === 'ko' ? '고급 포션 (+50)' : 'Hi-Potion'}
                 </div>
                 <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
-                  {inventory.super_potion}개
+                  {lang === 'ko' ? `${inventory.super_potion}개` : `x${inventory.super_potion}`}
                 </div>
               </div>
             </button>
 
             <button
               onClick={() => {
-                if (inventory.casteliacone > 0) {
+                if (inventory.star_gelato > 0) {
                   retroAudio.playBlip();
                   setSelectedHealItem(
-                    selectedHealItem === 'casteliacone' ? null : 'casteliacone'
+                    selectedHealItem === 'star_gelato' ? null : 'star_gelato'
                   );
                 }
               }}
-              disabled={inventory.casteliacone <= 0}
+              disabled={inventory.star_gelato <= 0}
               className={`border p-2.5 flex items-center gap-2.5 text-left cursor-pointer disabled:opacity-45 ${
-                selectedHealItem === 'casteliacone'
+                selectedHealItem === 'star_gelato'
                   ? 'bg-[#26364D] border-[#38BDF8]'
                   : 'bg-[#121720] border-[#323E54] hover:border-[#5D7294]'
               }`}
             >
               <img
-                src={sprites.icons.casteliacone}
-                alt="구름아이스"
+                src={sprites.icons.starGelato}
+                alt="별빛 젤라토"
                 className="w-7 h-7 pixelated shrink-0"
               />
               <div className="min-w-0">
                 <div className="text-xs font-bold truncate">
-                  {lang === 'ko' ? '구름아이스 (+60)' : 'Casteliacone'}
+                  {lang === 'ko' ? '별빛 젤라토 (+60)' : 'Star Gelato'}
                 </div>
                 <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
-                  {inventory.casteliacone}개
+                  {lang === 'ko' ? `${inventory.star_gelato}개` : `x${inventory.star_gelato}`}
                 </div>
               </div>
             </button>
@@ -178,17 +184,17 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
           <div className="text-xs font-bold text-[#94A3B8] mb-2">
             {selectedHealItem
               ? lang === 'ko'
-                ? '회복시킬 포켓몬을 선택하세요'
-                : 'Select a Pokémon to heal'
+                ? '회복시킬 크리처를 선택하세요'
+                : 'Select a creature to heal'
               : lang === 'ko'
-              ? '동행 파티 (선두 포켓몬이 맵 이동 시에도 함께 따라다닙니다)'
-              : 'Party (Your lead Pokémon walks alongside you across all areas)'}
+              ? '동행 파티 (선두 크리처가 맵 이동 시에도 함께 따라다닙니다)'
+              : 'Party (Your lead creature walks alongside you across all areas)'}
           </div>
           {inspectedMon && (
             <div className="mb-3 flex justify-center">
               <PokemonMiniDexCard
                 lang={lang}
-                pokemon={inspectedMon}
+                monster={inspectedMon}
                 isPartner={party[0]?.uid === inspectedMon.uid}
                 caught={true}
                 onClose={() => setInspectedUid(null)}
@@ -262,7 +268,7 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
                           }}
                           className="gen5-btn bg-[#19202D] text-[#38BDF8] text-[10px] px-1.5 py-0.5 cursor-pointer"
                         >
-                          {lang === 'ko' ? '도감' : 'Info'}
+                          {lang === 'ko' ? '도감' : 'Codex'}
                         </button>
                         {idx === 0 ? (
                           <span className="text-[#22C55E] font-bold">
