@@ -145,17 +145,19 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   };
 
   const isOverlay = variant === 'overlay';
-  const dpadBtnSize = isOverlay ? 'w-11 h-11' : 'w-12 h-12';
-  const aBtnSize = isOverlay ? 'w-14 h-14' : 'w-16 h-16';
-  const bBtnSize = isOverlay ? 'w-13 h-13' : 'w-14 h-14';
+  const dpadBtnSize = isOverlay ? 'w-12 h-12' : 'w-14 h-14';
+  const aBtnSize = isOverlay ? 'w-16 h-16' : 'w-[76px] h-[76px]';
+  const bBtnSize = isOverlay ? 'w-14 h-14' : 'w-[68px] h-[68px]';
 
   const dpadBtnClass = (dir: Direction) =>
-    `${dpadBtnSize} touch-control-surface flex items-center justify-center font-pixel text-sm transition-transform duration-100 cursor-pointer border-2 ${
+    `${dpadBtnSize} touch-control-surface flex items-center justify-center font-pixel ${
+      isOverlay ? 'text-base' : 'text-lg'
+    } transition-transform duration-100 cursor-pointer border-2 ${
       activeDir === dir
-        ? 'bg-[#1D3549]/95 border-[#38BDF8] text-[#38BDF8] scale-95 shadow-[0_0_12px_rgba(56,189,248,0.4)]'
+        ? 'bg-[#1D3549]/95 border-[#38BDF8] text-[#38BDF8] scale-95 shadow-[0_0_14px_rgba(56,189,248,0.45)]'
         : isOverlay
-        ? 'bg-[#141923]/65 border-[#495974]/75 text-[#E2E8F0]/90 hover:border-[#38BDF8]/80'
-        : 'bg-[#18202E]/90 border-[#495974] text-[#F1F5F9] active:border-[#38BDF8]'
+        ? 'bg-[#141923]/65 border-[#495974]/80 text-[#F1F5F9]/95 hover:border-[#38BDF8]/80'
+        : 'bg-[#18202E]/95 border-[#556888] text-[#F8FAFC] active:border-[#38BDF8] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
     }`;
 
   const bSubLabel =
@@ -174,11 +176,11 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       className={
         isOverlay
           ? 'absolute bottom-3 left-3 right-3 z-20 flex items-end justify-between pointer-events-none select-none'
-          : 'w-full max-w-[960px] mt-2.5 px-2 py-2.5 bg-[#111620]/85 border-2 border-[#273142] flex items-center justify-between gap-4 select-none touch-control-surface'
+          : 'w-full max-w-[960px] mt-1.5 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#111620]/95 border-t-2 sm:border-2 border-[#273142] flex items-center justify-between gap-4 select-none touch-control-surface'
       }
       aria-label={lang === 'ko' ? '가상 게임 패드' : 'Virtual Touch Controls'}
     >
-      {/* Left: Semi-Transparent Virtual D-Pad */}
+      {/* Left: Thumb-Friendly Virtual D-Pad */}
       <div
         onTouchMove={handleDpadTouchMove}
         onTouchEnd={handleDpadTouchEnd}
@@ -186,8 +188,8 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         onMouseLeave={() => {
           if (activeDirRef.current) setDirection(null);
         }}
-        className={`pointer-events-auto touch-control-surface grid grid-cols-3 grid-rows-3 gap-0.5 p-1 rounded-xl ${
-          isOverlay ? 'bg-[#090C11]/40 backdrop-blur-[2px]' : 'bg-[#090C11]/70 border border-[#273142]'
+        className={`pointer-events-auto touch-control-surface grid grid-cols-3 grid-rows-3 gap-0.5 p-1.5 rounded-2xl ${
+          isOverlay ? 'bg-[#090C11]/45 backdrop-blur-[2px]' : 'bg-[#090C11]/80 border border-[#2C374B]'
         }`}
       >
         <div />
@@ -197,7 +199,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           onTouchStart={handleDpadTouchStart('up')}
           onMouseDown={handleDpadMouseDown('up')}
           onMouseUp={handleDpadMouseUp}
-          className={`${dpadBtnClass('up')} rounded-t-lg`}
+          className={`${dpadBtnClass('up')} rounded-t-xl`}
           aria-label={lang === 'ko' ? '위로 이동' : 'Move Up'}
         >
           ▲
@@ -210,18 +212,18 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           onTouchStart={handleDpadTouchStart('left')}
           onMouseDown={handleDpadMouseDown('left')}
           onMouseUp={handleDpadMouseUp}
-          className={`${dpadBtnClass('left')} rounded-l-lg`}
+          className={`${dpadBtnClass('left')} rounded-l-xl`}
           aria-label={lang === 'ko' ? '왼쪽으로 이동' : 'Move Left'}
         >
           ◀
         </button>
         <div
           className={`${dpadBtnSize} flex items-center justify-center ${
-            isOverlay ? 'bg-[#141923]/55' : 'bg-[#141A26]/90'
+            isOverlay ? 'bg-[#141923]/55' : 'bg-[#141A26]/95'
           }`}
           aria-hidden="true"
         >
-          <span className="w-2.5 h-2.5 rounded-full bg-[#334155]/90 border border-[#475569]/80" />
+          <span className="w-3.5 h-3.5 rounded-full bg-[#334155]/90 border border-[#475569]/80" />
         </div>
         <button
           type="button"
@@ -229,7 +231,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           onTouchStart={handleDpadTouchStart('right')}
           onMouseDown={handleDpadMouseDown('right')}
           onMouseUp={handleDpadMouseUp}
-          className={`${dpadBtnClass('right')} rounded-r-lg`}
+          className={`${dpadBtnClass('right')} rounded-r-xl`}
           aria-label={lang === 'ko' ? '오른쪽으로 이동' : 'Move Right'}
         >
           ▶
@@ -242,7 +244,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           onTouchStart={handleDpadTouchStart('down')}
           onMouseDown={handleDpadMouseDown('down')}
           onMouseUp={handleDpadMouseUp}
-          className={`${dpadBtnClass('down')} rounded-b-lg`}
+          className={`${dpadBtnClass('down')} rounded-b-xl`}
           aria-label={lang === 'ko' ? '아래로 이동' : 'Move Down'}
         >
           ▼
@@ -250,10 +252,10 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         <div />
       </div>
 
-      {/* Right: Semi-Transparent B (Menu/Cancel) & A (Confirm) Action Buttons */}
+      {/* Right: Enlarged Thumb-Friendly B (Menu/Cancel) & A (Confirm) Action Buttons */}
       <div
-        className={`pointer-events-auto touch-control-surface flex items-end gap-3 p-1.5 rounded-2xl ${
-          isOverlay ? 'bg-[#090C11]/40 backdrop-blur-[2px]' : ''
+        className={`pointer-events-auto touch-control-surface flex items-end gap-3.5 p-2 rounded-2xl ${
+          isOverlay ? 'bg-[#090C11]/45 backdrop-blur-[2px]' : ''
         }`}
       >
         <button
@@ -264,12 +266,12 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           onMouseDown={triggerBStart(false)}
           onMouseUp={triggerBEnd(false)}
           onMouseLeave={() => setPressedB(false)}
-          className={`${bBtnSize} touch-control-surface rounded-full border-2 flex flex-col items-center justify-center leading-none transition-transform duration-100 cursor-pointer ${
+          className={`${bBtnSize} touch-control-surface rounded-full border-2 flex flex-col items-center justify-center leading-none transition-transform duration-100 cursor-pointer shadow-lg ${
             pressedB
-              ? 'bg-[#7F1D1D]/95 border-[#FCA5A5] text-white scale-95 shadow-[0_0_12px_rgba(248,113,113,0.45)]'
+              ? 'bg-[#7F1D1D]/95 border-[#FCA5A5] text-white scale-95 shadow-[0_0_16px_rgba(248,113,113,0.5)]'
               : isOverlay
-              ? 'bg-[#1E2534]/70 border-[#64748B]/80 text-[#E2E8F0] hover:border-[#F87171]'
-              : 'bg-[#222B3B]/95 border-[#64748B] text-[#F1F5F9]'
+              ? 'bg-[#1E2534]/75 border-[#64748B]/85 text-[#F1F5F9] hover:border-[#F87171]'
+              : 'bg-[#222B3B]/95 border-[#7688A6] text-[#F8FAFC]'
           }`}
           aria-label={
             lang === 'ko'
@@ -281,8 +283,8 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               : 'Menu (B)'
           }
         >
-          <span className="font-pixel text-sm font-bold">B</span>
-          <span className="text-[10px] font-bold opacity-90 mt-0.5 whitespace-nowrap">
+          <span className="font-pixel text-lg font-bold">B</span>
+          <span className="text-xs font-bold opacity-95 mt-0.5 whitespace-nowrap">
             {bSubLabel}
           </span>
         </button>
@@ -295,17 +297,17 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           onMouseDown={triggerAStart(false)}
           onMouseUp={triggerAEnd(false)}
           onMouseLeave={() => setPressedA(false)}
-          className={`${aBtnSize} -mt-3 touch-control-surface rounded-full border-2 flex flex-col items-center justify-center leading-none transition-transform duration-100 cursor-pointer ${
+          className={`${aBtnSize} -mt-4 touch-control-surface rounded-full border-2 flex flex-col items-center justify-center leading-none transition-transform duration-100 cursor-pointer shadow-lg ${
             pressedA
-              ? 'bg-[#14B8A6]/95 border-[#CCFBF1] text-[#042F2E] scale-95 shadow-[0_0_14px_rgba(45,212,191,0.55)]'
+              ? 'bg-[#14B8A6]/95 border-[#CCFBF1] text-[#042F2E] scale-95 shadow-[0_0_18px_rgba(45,212,191,0.6)]'
               : isOverlay
-              ? 'bg-[#0F766E]/75 border-[#2DD4BF]/85 text-white hover:border-[#5EEAD4]'
+              ? 'bg-[#0F766E]/80 border-[#2DD4BF]/90 text-white hover:border-[#5EEAD4]'
               : 'bg-[#0F766E]/95 border-[#2DD4BF] text-white'
           }`}
           aria-label={lang === 'ko' ? '확인 (A)' : 'Confirm (A)'}
         >
-          <span className="font-pixel text-base font-bold">A</span>
-          <span className="text-[10px] font-bold opacity-95 mt-0.5 whitespace-nowrap">
+          <span className="font-pixel text-xl font-bold">A</span>
+          <span className="text-xs font-bold opacity-95 mt-0.5 whitespace-nowrap">
             {aSubLabel}
           </span>
         </button>

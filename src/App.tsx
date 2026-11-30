@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, RotateCcw } from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
 import { BagPartyModal } from './components/BagPartyModal';
 import { BattleView } from './components/BattleView';
 import { HallOfFameOverlay } from './components/HallOfFameOverlay';
@@ -38,8 +38,8 @@ const ITEM_LABELS: Record<keyof Inventory, { ko: string; en: string }> = {
   star_gelato: { ko: '별빛 젤라토', en: 'Starlight Gelato' },
 };
 
-const VIEW_W = 640;
-const VIEW_H = 400;
+const DESKTOP_VIEW = { w: 640, h: 400 };
+const MOBILE_VIEW = { w: 416, h: 320 };
 
 interface DialogueState {
   speaker: string;
@@ -89,13 +89,77 @@ export default function App() {
     caught?: boolean;
   } | null>(null);
   const [facingDoorPortal, setFacingDoorPortal] = useState<PortalTransition | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [canvasSize, setCanvasSize] = useState<{ w: number; h: number }>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? MOBILE_VIEW : DESKTOP_VIEW
+  );
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasSizeRef = useRef(canvasSize);
+  canvasSizeRef.current = canvasSize;
   const bannerTimerRef = useRef<number | null>(null);
   const battleInputRef = useRef<
     ((action: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel') => void) | null
   >(null);
   const sprites = getGen5Sprites();
+
+  useEffect(() => {
+    const syncViewportSize = () => {
+      const next = window.innerWidth < 640 ? MOBILE_VIEW : DESKTOP_VIEW;
+      setCanvasSize((prev) => (prev.w === next.w && prev.h === next.h ? prev : next));
+    };
+    const onFullscreenChange = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element };
+      if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+        setIsExpanded(false);
+      }
+    };
+    window.addEventListener('resize', syncViewportSize);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => {
+      window.removeEventListener('resize', syncViewportSize);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+    };
+  }, []);
+
+  const toggleExpandFullscreen = useCallback(async () => {
+    retroAudio.playBlip();
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element;
+      webkitExitFullscreen?: () => Promise<void>;
+    };
+    const fsEl = doc.fullscreenElement || doc.webkitFullscreenElement;
+    if (fsEl) {
+      try {
+        if (doc.exitFullscreen) await doc.exitFullscreen();
+        else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+      } catch {
+        // ignore exit errors
+      }
+      setIsExpanded(false);
+      return;
+    }
+
+    if (isExpanded) {
+      setIsExpanded(false);
+      return;
+    }
+
+    setIsExpanded(true);
+    const target = rootRef.current as
+      | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> })
+      | null;
+    try {
+      if (target?.requestFullscreen) {
+        await target.requestFullscreen();
+      } else if (target?.webkitRequestFullscreen) {
+        await target.webkitRequestFullscreen();
+      }
+    } catch {
+      // Embedded previews / iOS Safari may block Fullscreen API; keep clean expanded-view fallback active
+    }
+  }, [isExpanded]);
 
   const simRef = useRef({
     mapId: 'plaza' as MapId,
@@ -892,7 +956,7 @@ export default function App() {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           const leadSpeciesId = st.party[0]?.speciesId || 'leafkit';
-          renderOverworld(ctx, VIEW_W, VIEW_H, {
+          renderOverworld(ctx, canvasSizeRef.current.w, canvasSizeRef.current.h, {
             map,
             lang: st.lang,
             playerX: sim.x,
@@ -1053,28 +1117,39 @@ export default function App() {
       : 'menu';
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#0B0E14] text-[#F1F5F9] flex flex-col items-center justify-center px-2 py-2 sm:px-6 sm:py-4">
+    <div
+      ref={rootRef}
+      className={
+        isExpanded
+          ? 'fixed inset-0 z-50 w-screen h-[100dvh] bg-[#0B0E14] text-[#F1F5F9] flex flex-col items-center justify-between p-0 sm:p-2 overflow-hidden'
+          : 'min-h-[100dvh] w-full bg-[#0B0E14] text-[#F1F5F9] flex flex-col items-center justify-between sm:justify-center px-0 py-1 sm:px-6 sm:py-4'
+      }
+    >
       {/* Retro Header Strip */}
-      <header className="w-full max-w-[960px] flex items-center justify-between gap-2 sm:gap-4 mb-2 sm:mb-3">
+      <header
+        className={`w-full ${
+          isExpanded ? 'max-w-none px-2.5 py-1.5' : 'max-w-[960px] px-2.5 sm:px-0 mb-1.5 sm:mb-3'
+        } flex items-center justify-between gap-2 sm:gap-4 shrink-0`}
+      >
         <div className="flex items-baseline gap-3 min-w-0">
-          <h1 className="font-pixel text-base sm:text-lg tracking-tight text-white whitespace-nowrap">
+          <h1 className="font-pixel text-sm sm:text-lg tracking-tight text-white whitespace-nowrap truncate">
             {lang === 'ko' ? '아스트랄 크로니클 2.5D' : 'ASTRAL CHRONICLE 2.5D'}
           </h1>
-          <span className="hidden sm:inline text-xs text-[#94A3B8] whitespace-nowrap">
+          <span className="hidden md:inline text-xs text-[#94A3B8] whitespace-nowrap">
             {lang === 'ko'
               ? '오리지널 크리처 수집 2.5D 도트 RPG'
               : 'Original 2.5D Pixel Creature RPG'}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="flex items-center bg-[#141923] border border-[#323E54] p-0.5">
             <button
               onClick={() => {
                 retroAudio.playBlip();
                 setLang('ko');
               }}
-              className={`px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors ${
+              className={`px-2 py-1 text-xs font-bold cursor-pointer transition-colors ${
                 lang === 'ko' ? 'bg-[#253247] text-[#38BDF8]' : 'text-[#94A3B8] hover:text-white'
               }`}
             >
@@ -1085,13 +1160,36 @@ export default function App() {
                 retroAudio.playBlip();
                 setLang('en');
               }}
-              className={`px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors ${
+              className={`px-2 py-1 text-xs font-bold cursor-pointer transition-colors ${
                 lang === 'en' ? 'bg-[#253247] text-[#38BDF8]' : 'text-[#94A3B8] hover:text-white'
               }`}
             >
               EN
             </button>
           </div>
+
+          <button
+            onClick={toggleExpandFullscreen}
+            aria-label={
+              lang === 'ko'
+                ? isExpanded
+                  ? '화면 축소'
+                  : '전체화면 / 확대'
+                : isExpanded
+                ? 'Exit expanded view'
+                : 'Fullscreen / Expand view'
+            }
+            className={`gen5-btn px-2 py-1.5 text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+              isExpanded
+                ? 'bg-[#0F766E] border-[#2DD4BF] text-white'
+                : 'bg-[#19202D] text-[#38BDF8]'
+            }`}
+          >
+            {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span>
+              {lang === 'ko' ? (isExpanded ? '축소' : '확대') : isExpanded ? 'Exit' : 'Expand'}
+            </span>
+          </button>
 
           <button
             onClick={() => {
@@ -1109,7 +1207,7 @@ export default function App() {
                 ? 'Unmute audio'
                 : 'Mute audio'
             }
-            className="gen5-btn bg-[#19202D] text-[#CBD5E1] p-2 cursor-pointer"
+            className="gen5-btn bg-[#19202D] text-[#CBD5E1] p-1.5 sm:p-2 cursor-pointer"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -1119,45 +1217,47 @@ export default function App() {
               retroAudio.playBlip();
               setScreen('TITLE_MENU');
             }}
-            className="gen5-btn bg-[#19202D] text-[#CBD5E1] px-2.5 py-1.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="gen5-btn bg-[#19202D] text-[#CBD5E1] px-2 py-1.5 text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>{lang === 'ko' ? '타이틀' : 'Title'}</span>
+            <span className="hidden xs:inline sm:inline">{lang === 'ko' ? '타이틀' : 'Title'}</span>
           </button>
         </div>
       </header>
 
       {/* Main 2.5D Pixel Viewport */}
       <main
-        className={`relative w-full max-w-[960px] bg-[#090C11] border-2 sm:border-4 border-[#273142] shadow-2xl overflow-hidden ${
-          screen === 'OVERWORLD'
-            ? 'aspect-[16/10]'
-            : 'min-h-[420px] sm:min-h-0 sm:aspect-[16/10]'
+        className={`relative w-full bg-[#090C11] border-y-2 sm:border-4 border-[#273142] shadow-2xl overflow-hidden ${
+          isExpanded
+            ? 'flex-1 max-w-none border-x-0 sm:border-x-2'
+            : screen === 'OVERWORLD'
+            ? 'max-w-[960px] aspect-[13/10] sm:aspect-[16/10]'
+            : 'max-w-[960px] min-h-[430px] sm:min-h-0 sm:aspect-[16/10]'
         }`}
       >
         <canvas
           ref={canvasRef}
-          width={VIEW_W}
-          height={VIEW_H}
-          className="w-full h-full block pixelated"
+          width={canvasSize.w}
+          height={canvasSize.h}
+          className="w-full h-full block pixelated object-contain"
         />
 
         {/* Dark Retro Overworld HUD */}
         {screen !== 'BATTLE' && screen !== 'TITLE_MENU' && screen !== 'GAME_CLEAR' && (
-          <div className="absolute top-0 left-0 right-0 z-20 p-2.5 sm:p-3 flex items-start justify-between gap-2 pointer-events-none">
-            <div className="gen5-plaque px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2 pointer-events-auto">
+          <div className="absolute top-0 left-0 right-0 z-20 p-2 sm:p-3 flex items-start justify-between gap-2 pointer-events-none">
+            <div className="gen5-plaque px-2.5 py-1.5 sm:px-4 sm:py-2 flex items-center gap-1.5 sm:gap-2 pointer-events-auto max-w-[52%] sm:max-w-none">
               <span className="inline-block w-2 h-2 rotate-45 bg-[#2DD4BF] shrink-0" />
-              <span className="font-pixel text-[10px] sm:text-xs text-white whitespace-nowrap">
+              <span className="font-bold text-xs sm:text-sm text-white truncate">
                 {zoneTitle}
               </span>
               {!INDOOR_MAP_IDS.has(mapId) && cooldownStepsUi > 0 && (
-                <span className="hidden md:inline font-pixel text-[9px] text-[#38BDF8] tabular-nums whitespace-nowrap">
+                <span className="hidden md:inline font-pixel text-[10px] text-[#38BDF8] tabular-nums whitespace-nowrap">
                   · {lang === 'ko' ? `안전 ${cooldownStepsUi}보` : `Safe ${cooldownStepsUi}`}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2 pointer-events-auto">
+            <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto shrink-0">
               <button
                 onClick={() => {
                   retroAudio.playBlip();
@@ -1170,30 +1270,30 @@ export default function App() {
                 aria-label={lang === 'ko' ? '파트너 크리처 도감 정보 보기' : 'Inspect partner creature'}
                 className="gen5-panel px-2.5 py-1.5 flex items-center gap-2 hover:border-[#38BDF8] cursor-pointer text-left"
               >
-                <PixelSprite speciesId={leadMon.speciesId} size={24} animate={false} />
+                <PixelSprite speciesId={leadMon.speciesId} size={28} animate={false} />
                 <div className="flex flex-col">
-                  <div className="flex items-center justify-between gap-1.5 text-[10px] font-pixel leading-none mb-1">
-                    <span className="text-white">
+                  <div className="flex items-center justify-between gap-1.5 text-xs font-bold leading-none mb-1">
+                    <span className="text-white whitespace-nowrap">
                       {lang === 'ko' ? leadSpecies.nameKo : leadSpecies.nameEn}
                     </span>
                     <span
-                      className="px-1 py-0.5 text-[8px] shrink-0"
+                      className="hidden sm:inline px-1 py-0.5 text-[9px] font-pixel shrink-0"
                       style={{ backgroundColor: leadType.bg, color: leadType.text }}
                     >
                       {lang === 'ko' ? leadType.labelKo : leadType.labelEn}
                     </span>
-                    <span className="text-[#38BDF8] tabular-nums">
+                    <span className="font-pixel text-[10px] text-[#38BDF8] tabular-nums">
                       Lv.{leadMon.level}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-16 sm:w-20 h-2 bg-[#090C11] border border-[#3C4A62]">
+                    <div className="w-20 sm:w-24 h-2.5 bg-[#090C11] border border-[#3C4A62]">
                       <div
                         className={`h-full transition-all duration-200 ${leadStatus.colorClass}`}
                         style={{ width: `${hpPercent}%` }}
                       />
                     </div>
-                    <span className="font-pixel text-[9px] text-[#CBD5E1] tabular-nums">
+                    <span className="font-pixel text-[10px] text-[#E2E8F0] tabular-nums">
                       {leadStatus.label}
                     </span>
                   </div>
@@ -1206,14 +1306,15 @@ export default function App() {
                   setInspectedMonster(null);
                   setScreen((prev) => (prev === 'MENU_MODAL' ? 'OVERWORLD' : 'MENU_MODAL'));
                 }}
-                className="gen5-panel px-2.5 py-1.5 hover:border-[#38BDF8] cursor-pointer flex items-center gap-1.5"
+                className="gen5-panel px-2.5 py-2 hover:border-[#38BDF8] cursor-pointer flex items-center gap-1.5"
+                aria-label={lang === 'ko' ? '메뉴 열기' : 'Open menu'}
               >
                 <img
                   src={sprites.icons.bag}
                   alt={lang === 'ko' ? '메뉴 가방' : 'Menu'}
                   className="w-5 h-5 pixelated"
                 />
-                <span className="font-pixel text-[10px] text-white hidden sm:inline">
+                <span className="font-pixel text-[11px] text-white hidden sm:inline">
                   {lang === 'ko' ? '메뉴' : 'MENU'}
                 </span>
               </button>
@@ -1239,19 +1340,19 @@ export default function App() {
         {locationBanner && screen === 'OVERWORLD' && (
           <div
             key={locationBanner.key}
-            className="animate-location-banner absolute top-14 left-3 z-20 gen5-plaque px-4 py-2 pointer-events-none"
+            className="animate-location-banner absolute top-16 left-2.5 sm:left-3 z-20 gen5-plaque px-4 py-2 pointer-events-none"
           >
-            <div className="text-[10px] font-pixel text-[#2DD4BF] tracking-wider mb-0.5">
+            <div className="text-[11px] font-pixel text-[#2DD4BF] tracking-wider mb-0.5">
               {lang === 'ko' ? '현재 지역' : 'AREA'}
             </div>
-            <div className="font-bold text-sm sm:text-base text-white whitespace-nowrap">
+            <div className="font-bold text-base sm:text-lg text-white whitespace-nowrap">
               {locationBanner.title}
             </div>
           </div>
         )}
 
         {toastMsg && screen === 'OVERWORLD' && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 gen5-panel px-4 py-1.5 text-xs sm:text-sm font-bold text-[#38BDF8] whitespace-nowrap pointer-events-none">
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 gen5-panel px-4 py-2 text-sm font-bold text-[#38BDF8] whitespace-nowrap pointer-events-none">
             {toastMsg}
           </div>
         )}
@@ -1271,10 +1372,10 @@ export default function App() {
         {facingDoorPortal && !dialogue && screen === 'OVERWORLD' && (
           <button
             onClick={() => performPortalTransition(facingDoorPortal)}
-            className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 z-20 gen5-plaque px-3 py-1.5 flex items-center gap-2 hover:border-[#38BDF8] cursor-pointer"
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 gen5-plaque px-4 py-2 flex items-center gap-2 hover:border-[#38BDF8] cursor-pointer"
           >
-            <span className="font-pixel text-[10px] text-[#38BDF8]">A / SPACE</span>
-            <span className="text-xs sm:text-sm font-bold text-white whitespace-nowrap">
+            <span className="font-pixel text-[11px] text-[#38BDF8]">A</span>
+            <span className="text-sm font-bold text-white whitespace-nowrap">
               {INDOOR_MAP_IDS.has(mapId)
                 ? lang === 'ko'
                   ? `나가기 · ${facingDoorPortal.labelKo}`
@@ -1304,17 +1405,17 @@ export default function App() {
         {dialogue && screen === 'OVERWORLD' && (
           <div
             onClick={handleInteract}
-            className="absolute bottom-3 left-3 right-3 z-20 gen5-dialogue p-3.5 sm:p-4 cursor-pointer"
+            className="absolute bottom-2.5 left-2.5 right-2.5 sm:bottom-3 sm:left-3 sm:right-3 z-20 gen5-dialogue p-4 cursor-pointer"
           >
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-bold text-xs sm:text-sm text-[#38BDF8]">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="font-bold text-sm sm:text-base text-[#38BDF8]">
                 {dialogue.speaker}
               </span>
-              <span className="font-pixel text-[10px] text-[#94A3B8]">
-                {dialogue.index + 1}/{dialogue.lines.length} · SPACE ▼
+              <span className="font-pixel text-[11px] text-[#CBD5E1]">
+                {dialogue.index + 1}/{dialogue.lines.length} · A ▼
               </span>
             </div>
-            <p className="text-sm sm:text-base font-medium text-white leading-snug">
+            <p className="text-[15px] sm:text-base font-medium text-white leading-relaxed">
               {dialogue.lines[dialogue.index]}
             </p>
           </div>
@@ -1458,7 +1559,7 @@ export default function App() {
 
       {/* Mobile Handheld Virtual Gamepad Deck (Never overlaps canvas, dialogue, or battle buttons) */}
       {screen !== 'GAME_CLEAR' && (
-        <div className="w-full max-w-[960px] md:hidden">
+        <div className="w-full max-w-[960px] md:hidden shrink-0">
           <TouchControls
             lang={lang}
             variant="deck"
@@ -1471,7 +1572,8 @@ export default function App() {
       )}
 
       {/* Bottom Controls & Status Strip */}
-      <footer className="w-full max-w-[960px] mt-2.5 sm:mt-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs text-[#94A3B8]">
+      {!isExpanded && (
+        <footer className="w-full max-w-[960px] mt-1.5 sm:mt-3 px-2.5 sm:px-0 pb-1 sm:pb-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs text-[#94A3B8] shrink-0">
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <span className="hidden md:inline">
             {lang === 'ko'
@@ -1514,6 +1616,7 @@ export default function App() {
           )}
         </div>
       </footer>
+      )}
     </div>
   );
 }

@@ -791,20 +791,20 @@ export function renderOverworld(
           const isArena = b.kind === 'astral_arena';
           const label = state.lang === 'ko' ? b.labelKo : b.labelEn;
           ctx.save();
-          ctx.font = 'bold 9px "Noto Sans KR", sans-serif';
+          ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
           const textW = Math.ceil(ctx.measureText(label).width);
-          const boxW = textW + 12;
-          const boxH = 14;
+          const boxW = textW + 14;
+          const boxH = 17;
           const lx = Math.round(bx + bw / 2 - boxW / 2);
-          const ly = Math.round(by - (isArena ? 24 : 20));
-          ctx.fillStyle = 'rgba(14, 18, 27, 0.92)';
+          const ly = Math.round(by - (isArena ? 26 : 22));
+          ctx.fillStyle = 'rgba(11, 14, 20, 0.94)';
           ctx.fillRect(lx, ly, boxW, boxH);
           ctx.strokeStyle = isArena ? '#FACC15' : '#2DD4BF';
           ctx.lineWidth = 1;
           ctx.strokeRect(lx + 0.5, ly + 0.5, boxW - 1, boxH - 1);
-          ctx.fillStyle = isArena ? '#FEF08A' : '#F8FAFC';
+          ctx.fillStyle = isArena ? '#FEF08A' : '#FFFFFF';
           ctx.textBaseline = 'middle';
-          ctx.fillText(label, lx + 6, ly + boxH / 2 + 0.5);
+          ctx.fillText(label, lx + 7, ly + boxH / 2 + 0.5);
           ctx.restore();
         }
       },
@@ -987,22 +987,22 @@ export function renderOverworld(
         ctx.restore();
 
         ctx.save();
-        ctx.font = 'bold 9px "Noto Sans KR", sans-serif';
+        ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
         const textW = Math.ceil(ctx.measureText(tagText).width);
-        const boxW = textW + 14;
-        const boxH = 13;
+        const boxW = textW + 16;
+        const boxH = 16;
         const bx = Math.round(sx + TILE_SIZE / 2 - boxW / 2);
-        const by = Math.round(sy - 14);
-        ctx.fillStyle = 'rgba(14, 18, 27, 0.88)';
+        const by = Math.round(sy - 17);
+        ctx.fillStyle = 'rgba(11, 14, 20, 0.92)';
         ctx.fillRect(bx, by, boxW, boxH);
-        ctx.strokeStyle = '#495974';
+        ctx.strokeStyle = '#5D7294';
         ctx.lineWidth = 1;
         ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
         ctx.fillStyle = typeInfo.bg;
-        ctx.fillRect(bx + 3, by + 4, 5, 5);
-        ctx.fillStyle = '#F8FAFC';
+        ctx.fillRect(bx + 4, by + 5, 6, 6);
+        ctx.fillStyle = '#FFFFFF';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tagText, bx + 11, by + boxH / 2 + 0.5);
+        ctx.fillText(tagText, bx + 13, by + boxH / 2 + 0.5);
         ctx.restore();
       },
     });
