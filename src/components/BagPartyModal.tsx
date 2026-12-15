@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ScrollText } from 'lucide-react';
 import { retroAudio } from '../game/audio';
 import { getGen5Sprites } from '../game/gen5Sprites';
 import { getHpStatus, isMonsterFainted, SPECIES, TYPE_COLORS } from '../game/pokedex';
@@ -15,6 +16,7 @@ interface BagPartyModalProps {
   currentLocation: string;
   onSetLead: (index: number) => void;
   onUseItemOnParty: (item: 'potion' | 'super_potion' | 'star_gelato', partyIndex: number) => void;
+  onOpenCredits: () => void;
   onClose: () => void;
 }
 
@@ -27,6 +29,7 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
   currentLocation,
   onSetLead,
   onUseItemOnParty,
+  onOpenCredits,
   onClose,
 }) => {
   const sprites = getGen5Sprites();
@@ -305,6 +308,35 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
               );
             })}
           </div>
+        </div>
+
+        {/* Credits Menu Entry */}
+        <div className="mt-4 pt-3.5 border-t border-[#3C4A62]">
+          <button
+            type="button"
+            onClick={() => {
+              retroAudio.playBlip();
+              onOpenCredits();
+            }}
+            className="gen5-btn w-full bg-[#151D2B] hover:bg-[#1D283B] border-[#3C4A62] hover:border-[#38BDF8] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ScrollText className="w-4 h-4 text-[#FACC15] shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-white truncate">
+                  {lang === 'ko'
+                    ? 'Credits (제작 정보 및 출처)'
+                    : 'Credits (Project Info & Sources)'}
+                </div>
+                <div className="text-[11px] text-[#94A3B8] truncate">
+                  {lang === 'ko'
+                    ? '작품 정보 · 역할 분담 · AI 생성 콘텐츠 및 음원 출처'
+                    : 'Project info · Roles · AI-generated content & audio sources'}
+                </div>
+              </div>
+            </div>
+            <span className="font-pixel text-xs text-[#38BDF8] shrink-0">▶</span>
+          </button>
         </div>
       </div>
     </div>

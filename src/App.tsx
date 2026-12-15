@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, RotateCcw, Maximize2, Minimize2, Music } from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw, Maximize2, Minimize2, Music, ScrollText } from 'lucide-react';
 import { BagPartyModal } from './components/BagPartyModal';
 import { BattleView, CatchMonsterResult } from './components/BattleView';
 import { BgmManagerModal } from './components/BgmManagerModal';
 import { BlackoutOverlay } from './components/BlackoutOverlay';
+import { CreditsModal } from './components/CreditsModal';
 import { HallOfFameOverlay } from './components/HallOfFameOverlay';
 import { IntroCutsceneOverlay } from './components/IntroCutsceneOverlay';
 import { PcStorageModal } from './components/PcStorageModal';
@@ -80,6 +81,7 @@ export default function App() {
   const [screen, setScreen] = useState<GameScreenState>('TITLE_MENU');
   const [muted, setMuted] = useState(false);
   const [bgmModalOpen, setBgmModalOpen] = useState(false);
+  const [creditsModalOpen, setCreditsModalOpen] = useState(false);
 
   const [party, setParty] = useState<MonsterInstance[]>(() => [createMonster('leafkit', 5)]);
   const [pcBoxes, setPcBoxes] = useState<PcBoxes>(() => createEmptyPcBoxes());
@@ -271,6 +273,7 @@ export default function App() {
     earnedCrest,
     lastHealCenter,
     bgmModalOpen,
+    creditsModalOpen,
     encounterFlash,
     inspectedMonster,
   });
@@ -302,6 +305,7 @@ export default function App() {
     earnedCrest,
     lastHealCenter,
     bgmModalOpen,
+    creditsModalOpen,
     encounterFlash,
     inspectedMonster,
   };
@@ -1218,6 +1222,8 @@ export default function App() {
   const handleActionA = useCallback(() => {
     const st = stateRef.current;
     if (
+      st.bgmModalOpen ||
+      st.creditsModalOpen ||
       st.blackoutActive ||
       st.isHealingAnim ||
       st.autoHealActive ||
@@ -1264,7 +1270,13 @@ export default function App() {
 
   const handleActionB = useCallback(() => {
     const st = stateRef.current;
+    if (st.creditsModalOpen) {
+      retroAudio.playBlip();
+      setCreditsModalOpen(false);
+      return;
+    }
     if (
+      st.bgmModalOpen ||
       st.blackoutActive ||
       st.isHealingAnim ||
       st.autoHealActive ||
@@ -1327,6 +1339,8 @@ export default function App() {
       if (pressed) {
         const st = stateRef.current;
         if (
+          st.bgmModalOpen ||
+          st.creditsModalOpen ||
           st.blackoutActive ||
           st.isHealingAnim ||
           st.autoHealActive ||
@@ -1389,6 +1403,7 @@ export default function App() {
       const st = stateRef.current;
       if (
         st.bgmModalOpen ||
+        st.creditsModalOpen ||
         st.blackoutActive ||
         st.isHealingAnim ||
         st.autoHealActive ||
@@ -2412,6 +2427,25 @@ export default function App() {
                   </button>
                 </div>
               )}
+              {/* Credits Button on Title Screen */}
+              <div className="mt-3 pt-3 border-t border-[#2A3548]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    retroAudio.playBlip();
+                    simRef.current.keysDown.clear();
+                    setCreditsModalOpen(true);
+                  }}
+                  className="gen5-btn w-full bg-[#141C2B] hover:bg-[#1D283B] border-[#3C4A62] text-[#E2E8F0] hover:text-white py-2 px-3.5 text-xs sm:text-sm font-bold cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <ScrollText className="w-3.5 h-3.5 text-[#FACC15] shrink-0" />
+                  <span>
+                    {lang === 'ko'
+                      ? 'Credits (제작 정보 및 출처)'
+                      : 'Credits (Project Info & Sources)'}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -2601,6 +2635,11 @@ export default function App() {
                 )
               );
             }}
+            onOpenCredits={() => {
+              simRef.current.keysDown.clear();
+              setScreen('OVERWORLD');
+              setCreditsModalOpen(true);
+            }}
             onClose={() => setScreen('OVERWORLD')}
           />
         )}
@@ -2686,6 +2725,11 @@ export default function App() {
             }}
             onClose={() => setBgmModalOpen(false)}
           />
+        )}
+
+        {/* Credits (Project Info, Roles, AI Disclosure & Sources) Modal */}
+        {creditsModalOpen && (
+          <CreditsModal lang={lang} onClose={() => setCreditsModalOpen(false)} />
         )}
       </main>
 
