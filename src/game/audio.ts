@@ -298,6 +298,7 @@ class RetroAudioEngine {
   private duckTimer: number | null = null;
   private pendingUnlock = false;
   private unlockBound = false;
+  private userGestureUnlocked = false;
   private hydrated = false;
 
   private prefs: BgmPreferences = loadBgmPreferences();
@@ -312,21 +313,110 @@ class RetroAudioEngine {
     this.bindGestureUnlock();
   }
 
+  private hasBrowserUserActivation(): boolean {
+    if (typeof navigator === 'undefined') return this.userGestureUnlocked;
+    const ua = (
+      navigator as Navigator & {
+        userActivation?: { isActive?: boolean; hasBeenActive?: boolean };
+      }
+    ).userActivation;
+    if (ua && typeof ua.hasBeenActive === 'boolean') {
+      return Boolean(ua.isActive || ua.hasBeenActive);
+    }
+    return this.userGestureUnlocked;
+  }
+
+  private canUseAudioContext(): boolean {
+    if (typeof window === 'undefined') return false;
+    return this.hasBrowserUserActivation();
+  }
+
+  private isValidActivationKey(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    const key = e.key;
+    if (!key) return false;
+    if (/^F\d{1,2}$/.test(key)) return false;
+    const nonActivationKeys = new Set([
+      'Control',
+      'Shift',
+      'Alt',
+      'Meta',
+      'Tab',
+      'Escape',
+      'CapsLock',
+      'NumLock',
+      'ScrollLock',
+      'Pause',
+      'PrintScreen',
+      'ContextMenu',
+      'Dead',
+      'Unidentified',
+    ]);
+    return !nonActivationKeys.has(key);
+  }
+
   private bindGestureUnlock() {
     if (this.unlockBound || typeof window === 'undefined') return;
     this.unlockBound = true;
-    const onFirstGesture = () => {
-      this.ensureContext();
+
+    const cleanup = () => {
+      window.removeEventListener('click', onGesture, true);
+      window.removeEventListener('touchend', onGesture, true);
+      window.removeEventListener('pointerup', onGesture, true);
+      window.removeEventListener('keydown', onKeyGesture, true);
+    };
+
+    const tryUnlock = () => {
+      if (!this.hasBrowserUserActivation()) {
+        // Fallback for browsers without navigator.userActivation (already inside click/touchend/pointerup/keydown)
+        const ua = (
+          typeof navigator !== 'undefined'
+            ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } })
+                .userActivation
+            : undefined
+        );
+        if (ua && typeof ua.hasBeenActive === 'boolean') {
+          return;
+        }
+      }
+
+      this.userGestureUnlocked = true;
+      const ctx = this.ensureContext(true);
+
       if (this.pendingUnlock && !this.muted && !this.previewSlot && this.currentBgm !== 'none') {
         this.pendingUnlock = false;
         const target = this.currentBgm;
         this.activeSourceKey = null;
         this.startTrack(target, false);
       }
+
+      if (ctx && ctx.state === 'running') {
+        cleanup();
+      } else if (ctx && ctx.state === 'suspended') {
+        ctx
+          .resume()
+          .then(() => {
+            if (this.ctx && this.ctx.state === 'running') {
+              cleanup();
+            }
+          })
+          .catch(() => {});
+      }
     };
-    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
-    window.addEventListener('keydown', onFirstGesture, { passive: true });
-    window.addEventListener('touchstart', onFirstGesture, { passive: true });
+
+    const onGesture = () => {
+      tryUnlock();
+    };
+
+    const onKeyGesture = (e: KeyboardEvent) => {
+      if (!this.isValidActivationKey(e)) return;
+      tryUnlock();
+    };
+
+    window.addEventListener('click', onGesture, { capture: true, passive: true });
+    window.addEventListener('touchend', onGesture, { capture: true, passive: true });
+    window.addEventListener('pointerup', onGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onKeyGesture, { capture: true, passive: true });
   }
 
   async hydrateCustomBgm(): Promise<void> {
@@ -545,9 +635,12 @@ class RetroAudioEngine {
     return base;
   }
 
-  private ensureContext(): AudioContext | null {
+  private ensureContext(fromUserGesture = false): AudioContext | null {
     if (this.muted) return null;
     if (typeof window === 'undefined') return null;
+    if (!fromUserGesture && !this.canUseAudioContext()) {
+      return null;
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -745,6 +838,12 @@ class RetroAudioEngine {
     this.stopActiveBgmPlayback(fade, fadeOutMs);
 
     if (this.muted || typeof window === 'undefined' || this.previewSlot) {
+      return;
+    }
+
+    // Do not create AudioContext or attempt autoplay before the user's first gesture
+    if (!this.canUseAudioContext()) {
+      this.pendingUnlock = true;
       return;
     }
 
