@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- Outer dark pixel silhouette -->
+  <rect x="5" y="0" width="6" height="1" fill="#0B0E14" />
+  <rect x="3" y="1" width="10" height="1" fill="#0B0E14" />
+  <rect x="2" y="2" width="12" height="1" fill="#0B0E14" />
+  <rect x="1" y="3" width="14" height="2" fill="#0B0E14" />
+  <rect x="0" y="5" width="16" height="6" fill="#0B0E14" />
+  <rect x="1" y="11" width="14" height="2" fill="#0B0E14" />
+  <rect x="2" y="13" width="12" height="1" fill="#0B0E14" />
+  <rect x="3" y="14" width="10" height="1" fill="#0B0E14" />
+  <rect x="5" y="15" width="6" height="1" fill="#0B0E14" />
+
+  <!-- Upper red dome -->
+  <rect x="5" y="1" width="6" height="1" fill="#EF4444" />
+  <rect x="3" y="2" width="10" height="1" fill="#EF4444" />
+  <rect x="2" y="3" width="12" height="2" fill="#EF4444" />
+  <rect x="1" y="5" width="14" height="2" fill="#EF4444" />
+
+  <!-- Retro red pixel highlight -->
+  <rect x="5" y="2" width="2" height="1" fill="#FCA5A5" />
+  <rect x="3" y="3" width="2" height="1" fill="#FCA5A5" />
+  <rect x="3" y="4" width="1" height="1" fill="#FCA5A5" />
+  <rect x="4" y="2" width="1" height="1" fill="#FFFFFF" />
+
+  <!-- Retro red pixel shading -->
+  <rect x="12" y="3" width="2" height="1" fill="#DC2626" />
+  <rect x="13" y="4" width="1" height="1" fill="#B91C1C" />
+  <rect x="13" y="5" width="2" height="1" fill="#B91C1C" />
+  <rect x="12" y="6" width="3" height="1" fill="#B91C1C" />
+
+  <!-- Lower white half -->
+  <rect x="1" y="9" width="14" height="2" fill="#F8FAFC" />
+  <rect x="2" y="11" width="12" height="2" fill="#F8FAFC" />
+  <rect x="3" y="13" width="10" height="1" fill="#F8FAFC" />
+  <rect x="5" y="14" width="6" height="1" fill="#F8FAFC" />
+
+  <!-- Retro lower pixel shading -->
+  <rect x="13" y="9" width="2" height="2" fill="#CBD5E1" />
+  <rect x="12" y="11" width="2" height="1" fill="#CBD5E1" />
+  <rect x="11" y="12" width="3" height="1" fill="#94A3B8" />
+  <rect x="9" y="13" width="4" height="1" fill="#94A3B8" />
+  <rect x="6" y="14" width="5" height="1" fill="#94A3B8" />
+
+  <!-- Center black belt & button ring -->
+  <rect x="0" y="7" width="16" height="2" fill="#0B0E14" />
+  <rect x="6" y="6" width="4" height="4" fill="#0B0E14" />
+
+  <!-- Center glowing button -->
+  <rect x="7" y="7" width="2" height="2" fill="#F8FAFC" />
+  <rect x="7" y="7" width="1" height="1" fill="#7DD3FC" />
+</svg>

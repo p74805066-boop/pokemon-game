@@ -40,7 +40,7 @@ jobs:
 
       - name: Build
         env:
-          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path || '/pokemon-game/' }}
         run: bun run build
 
       - name: Upload artifact
