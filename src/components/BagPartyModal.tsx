@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { retroAudio } from '../game/audio';
 import { getGen5Sprites } from '../game/gen5Sprites';
-import { getHpStatus, SPECIES, TYPE_COLORS } from '../game/pokedex';
+import { getHpStatus, isMonsterFainted, SPECIES, TYPE_COLORS } from '../game/pokedex';
 import { Inventory, Language, MonsterInstance } from '../game/types';
 import { PixelSprite } from './PixelSprite';
 import { PokemonMiniDexCard } from './PokemonMiniDexCard';
@@ -50,8 +50,8 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
               <div className="text-xs text-[#38BDF8] font-pixel tabular-nums">
                 {currentLocation} · {coins}G ·{' '}
                 {lang === 'ko'
-                  ? `몬스터 도감 ${caughtSpecies.size}/8`
-                  : `Monster Codex ${caughtSpecies.size}/8`}
+                  ? `포켓몬 도감 ${caughtSpecies.size}/8`
+                  : `Pokédex ${caughtSpecies.size}/8`}
               </div>
             </div>
           </div>
@@ -70,8 +70,8 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
         <div className="mb-4">
           <div className="text-xs font-bold text-[#94A3B8] mb-2">
             {lang === 'ko'
-              ? '가방 소지품 (회복 아이템을 선택한 뒤 아래 크리처를 클릭하세요)'
-              : 'Items (Select a healing item, then click a creature below)'}
+              ? '가방 소지품 (회복 아이템을 선택한 뒤 아래 포켓몬을 클릭하세요)'
+              : 'Items (Select a healing item, then click a Pokémon below)'}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="bg-[#121720] border border-[#323E54] p-2.5 flex items-center gap-2.5">
@@ -184,11 +184,11 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
           <div className="text-xs font-bold text-[#94A3B8] mb-2">
             {selectedHealItem
               ? lang === 'ko'
-                ? '회복시킬 크리처를 선택하세요'
-                : 'Select a creature to heal'
+                ? '회복시킬 포켓몬을 선택하세요'
+                : 'Select a Pokémon to heal'
               : lang === 'ko'
-              ? '동행 파티 (선두 크리처가 맵 이동 시에도 함께 따라다닙니다)'
-              : 'Party (Your lead creature walks alongside you across all areas)'}
+              ? '동행 파티 (선두 포켓몬이 맵 이동 시에도 함께 따라다닙니다)'
+              : 'Party (Your lead Pokémon walks alongside you across all areas)'}
           </div>
           {inspectedMon && (
             <div className="mb-3 flex justify-center">
@@ -206,26 +206,30 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
             {party.map((mon, idx) => {
               const sp = SPECIES[mon.speciesId];
               const tColor = TYPE_COLORS[sp.type];
-              const hpStatus = getHpStatus(mon.hp, mon.maxHp, lang);
+              const fainted = isMonsterFainted(mon);
+              const hpStatus = getHpStatus(mon.hp, mon.maxHp, lang, mon.status);
               const hpPct = Math.max(0, Math.round((mon.hp / mon.maxHp) * 100));
+              const canUseHeal = Boolean(selectedHealItem && !fainted && mon.hp < mon.maxHp);
               return (
                 <div
                   key={mon.uid}
                   onClick={() => {
-                    if (selectedHealItem && mon.hp < mon.maxHp) {
+                    if (canUseHeal && selectedHealItem) {
                       onUseItemOnParty(selectedHealItem, idx);
                       setSelectedHealItem(null);
                     }
                   }}
                   className={`bg-[#121720] border-2 p-2.5 flex items-center gap-3 ${
-                    selectedHealItem && mon.hp < mon.maxHp
+                    canUseHeal
                       ? 'border-[#38BDF8] cursor-pointer hover:bg-[#1E2736]'
+                      : fainted
+                      ? 'border-[#475569] opacity-75'
                       : idx === 0
                       ? 'border-[#22C55E]'
                       : 'border-[#2C374B]'
                   }`}
                 >
-                  <PixelSprite speciesId={mon.speciesId} size={48} animate={idx === 0} />
+                  <PixelSprite speciesId={mon.speciesId} size={48} animate={idx === 0 && !fainted} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-sm truncate">
@@ -271,17 +275,25 @@ export const BagPartyModal: React.FC<BagPartyModalProps> = ({
                           {lang === 'ko' ? '도감' : 'Codex'}
                         </button>
                         {idx === 0 ? (
-                          <span className="text-[#22C55E] font-bold">
-                            {lang === 'ko' ? '파트너' : 'Lead'}
+                          <span className={fainted ? 'text-[#F87171] font-bold' : 'text-[#22C55E] font-bold'}>
+                            {fainted
+                              ? lang === 'ko'
+                                ? '기절'
+                                : 'Fainted'
+                              : lang === 'ko'
+                              ? '파트너'
+                              : 'Lead'}
                           </span>
                         ) : (
                           <button
+                            disabled={fainted}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (fainted) return;
                               retroAudio.playBlip();
                               onSetLead(idx);
                             }}
-                            className="gen5-btn bg-[#232B3A] text-white text-[10px] px-1.5 py-0.5 cursor-pointer"
+                            className="gen5-btn bg-[#232B3A] text-white text-[10px] px-1.5 py-0.5 cursor-pointer disabled:opacity-40"
                           >
                             {lang === 'ko' ? '선두' : 'Set Lead'}
                           </button>

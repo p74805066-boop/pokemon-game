@@ -33,8 +33,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       icon: sprites.icons.captureCube,
       nameEn: 'Capture Cube',
       nameKo: '캡처 큐브',
-      descEn: 'Captures wild Astral Monsters in battle',
-      descKo: '야생 크리처를 포획하는 빛의 캡처 큐브',
+      descEn: 'Captures wild Pokémon in battle',
+      descKo: '야생 포켓몬을 포획하는 빛의 캡처 큐브',
       cost: 80,
     },
     {
@@ -42,8 +42,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       icon: sprites.icons.potion,
       nameEn: 'Heal Potion',
       nameKo: '회복 포션',
-      descEn: 'Restores 22 HP to one creature',
-      descKo: '크리처의 체력을 22 회복',
+      descEn: 'Restores 22 HP to one Pokémon',
+      descKo: '포켓몬의 체력을 22 회복',
       cost: 60,
     },
     {
@@ -51,8 +51,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       icon: sprites.icons.superPotion,
       nameEn: 'Hi-Potion',
       nameKo: '고급 회복 포션',
-      descEn: 'Restores 50 HP to one creature',
-      descKo: '크리처의 체력을 50 회복',
+      descEn: 'Restores 50 HP to one Pokémon',
+      descKo: '포켓몬의 체력을 50 회복',
       cost: 140,
     },
     {

@@ -5,6 +5,7 @@ import {
   applyLevelUp,
   getHpStatus,
   getTypeEffectiveness,
+  isMonsterFainted,
   MOVES,
   SPECIES,
   TYPE_COLORS,
@@ -12,6 +13,11 @@ import {
 import { BattleContext, Inventory, Language, MonsterInstance } from '../game/types';
 import { PixelSprite } from './PixelSprite';
 import { PokemonMiniDexCard } from './PokemonMiniDexCard';
+
+export type CatchMonsterResult =
+  | { destination: 'party' }
+  | { destination: 'pc'; boxNumber: number }
+  | { destination: 'full' };
 
 interface BattleViewProps {
   lang: Language;
@@ -21,7 +27,7 @@ interface BattleViewProps {
   caughtSpecies: Set<string>;
   onUpdateParty: (nextParty: MonsterInstance[]) => void;
   onUpdateInventory: (nextInv: Inventory) => void;
-  onCatchMonster: (caught: MonsterInstance) => void;
+  onCatchMonster: (caught: MonsterInstance) => CatchMonsterResult;
   onBattleEnd: (result: {
     outcome: 'win' | 'caught' | 'run' | 'fainted';
     rewardCoins: number;
@@ -56,7 +62,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   );
   const [enemyIdx, setEnemyIdx] = useState(battle.enemyIndex);
   const [activeIdx, setActiveIdx] = useState(() => {
-    const alive = party.findIndex((p) => p.hp > 0);
+    const alive = party.findIndex((p) => !isMonsterFainted(p));
     return alive >= 0 ? alive : 0;
   });
   const [menu, setMenu] = useState<BattleMenu>('ROOT');
@@ -65,13 +71,29 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [enemyShake, setEnemyShake] = useState(false);
   const [playerShake, setPlayerShake] = useState(false);
   const [cubeState, setCubeState] = useState<'none' | 'wobble' | 'caught'>('none');
+  const battleEndedRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const finishBattleOnce = (result: Parameters<BattleViewProps['onBattleEnd']>[0]) => {
+    if (battleEndedRef.current) return;
+    battleEndedRef.current = true;
+    setMenu('BUSY');
+    onBattleEnd(result);
+  };
 
   const activeEnemy = enemyTeam[enemyIdx];
   const activePlayer = party[activeIdx] || party[0];
   const enemySpecies = SPECIES[activeEnemy.speciesId];
   const playerSpecies = SPECIES[activePlayer.speciesId];
-  const enemyStatus = getHpStatus(activeEnemy.hp, activeEnemy.maxHp, lang);
-  const playerStatus = getHpStatus(activePlayer.hp, activePlayer.maxHp, lang);
+  const enemyStatus = getHpStatus(activeEnemy.hp, activeEnemy.maxHp, lang, activeEnemy.status);
+  const playerStatus = getHpStatus(activePlayer.hp, activePlayer.maxHp, lang, activePlayer.status);
 
   const [message, setMessage] = useState<string>(() => {
     const eName = lang === 'ko' ? enemySpecies.nameKo : enemySpecies.nameEn;
@@ -79,7 +101,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       const tName = lang === 'ko' ? battle.tamerNameKo : battle.tamerNameEn;
       if (battle.isArenaMaster) {
         return lang === 'ko'
-          ? `${tName}이(가) 정식 승부를 걸어왔다! 첫 번째 크리처 ${eName} 등장!`
+          ? `${tName}이(가) 정식 승부를 걸어왔다! 첫 번째 포켓몬 ${eName} 등장!`
           : `${tName} challenges you! Sent out ${eName}!`;
       }
       return lang === 'ko'
@@ -92,6 +114,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   });
 
   useEffect(() => {
+    battleEndedRef.current = false;
     setMenu('ROOT');
     setCursorIdx(0);
     setShowCodexCard(false);
@@ -106,6 +129,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
   }, [enemyIdx]);
 
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  const typeBattleMessage = async (fullText: string, charDelayMs = 28) => {
+    if (!mountedRef.current) return;
+    setMessage('');
+    for (let i = 1; i <= fullText.length; i++) {
+      if (!mountedRef.current) return;
+      setMessage(fullText.slice(0, i));
+      await wait(charDelayMs);
+    }
+  };
 
   const getHpColor = (hp: number, maxHp: number) => {
     const ratio = hp / maxHp;
@@ -138,9 +171,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
     currentActiveIdx: number,
     currentEnemy: MonsterInstance
   ) => {
-    if (currentEnemy.hp <= 0) return;
+    if (battleEndedRef.current || isMonsterFainted(currentEnemy)) return;
     const target = currentParty[currentActiveIdx];
-    if (!target || target.hp <= 0) return;
+    if (!target || isMonsterFainted(target)) return;
 
     const eSp = SPECIES[currentEnemy.speciesId];
     const eName = lang === 'ko' ? eSp.nameKo : eSp.nameEn;
@@ -161,8 +194,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setTimeout(() => setPlayerShake(false), 320);
 
     const newHp = Math.max(0, target.hp - dmg);
+    const isNowFainted = newHp <= 0;
     const nextParty = currentParty.map((p, idx) =>
-      idx === currentActiveIdx ? { ...p, hp: newHp } : p
+      idx === currentActiveIdx
+        ? { ...p, hp: newHp, status: isNowFainted ? ('fainted' as const) : p.status }
+        : p
     );
     onUpdateParty(nextParty);
 
@@ -174,23 +210,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
       await wait(480);
     }
 
-    if (newHp <= 0) {
+    if (isNowFainted) {
+      retroAudio.playFaint();
       setMessage(lang === 'ko' ? `${pName}은(는) 쓰러졌다!` : `${pName} fainted!`);
-      await wait(700);
-      const nextAlive = nextParty.findIndex((p) => p.hp > 0);
+      await wait(650);
+      const nextAlive = nextParty.findIndex((p) => !isMonsterFainted(p));
       if (nextAlive >= 0) {
         setMenu('PARTY');
+        setCursorIdx(nextAlive);
         setMessage(
-          lang === 'ko' ? '다음으로 내보낼 크리처를 선택하세요!' : 'Choose your next creature!'
+          lang === 'ko' ? '다음으로 내보낼 포켓몬을 선택하세요!' : 'Choose your next Pokémon!'
         );
       } else {
-        setMessage(
-          lang === 'ko'
-            ? '눈앞이 캄캄해졌다! 별빛마을 힐링 스테이션으로 돌아갑니다...'
-            : 'Your party fainted! Returning to Starlight Healing Station...'
-        );
-        await wait(1100);
-        onBattleEnd({ outcome: 'fainted', rewardCoins: 0 });
+        finishBattleOnce({ outcome: 'fainted', rewardCoins: 0 });
       }
       return;
     }
@@ -199,7 +231,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const handleUseMove = async (moveIdx: number) => {
-    if (menu !== 'FIGHT') return;
+    if (battleEndedRef.current || menu !== 'FIGHT' || isMonsterFainted(activePlayer)) return;
     const moveInst = activePlayer.moves[moveIdx];
     if (!moveInst || moveInst.pp <= 0) return;
 
@@ -231,7 +263,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setTimeout(() => setEnemyShake(false), 320);
 
     const newEnemyHp = Math.max(0, activeEnemy.hp - dmg);
-    const updatedEnemy = { ...activeEnemy, hp: newEnemyHp };
+    const updatedEnemy = {
+      ...activeEnemy,
+      hp: newEnemyHp,
+      status: newEnemyHp <= 0 ? ('fainted' as const) : activeEnemy.status,
+    };
     const nextEnemyTeam = enemyTeam.map((e, i) => (i === enemyIdx ? updatedEnemy : e));
     setEnemyTeam(nextEnemyTeam);
 
@@ -244,6 +280,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     }
 
     if (newEnemyHp <= 0) {
+      retroAudio.playFaint();
       setMessage(lang === 'ko' ? `상대 ${eName}은(는) 쓰러졌다!` : `Foe ${eName} fainted!`);
       await wait(650);
 
@@ -283,7 +320,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         return;
       }
 
-      onBattleEnd({
+      finishBattleOnce({
         outcome: 'win',
         rewardCoins: battle.rewardCoins,
         tamerId: battle.tamerId,
@@ -302,8 +339,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (battle.kind === 'tamer') {
       setMessage(
         lang === 'ko'
-          ? '다른 테이머의 크리처에게는 캡처 큐브를 던질 수 없다!'
-          : "You can't capture another Tamer's creature!"
+          ? '다른 트레이너의 포켓몬에게는 캡처 큐브를 던질 수 없다!'
+          : "You can't capture another Trainer's Pokémon!"
       );
       return;
     }
@@ -332,14 +369,51 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (Math.random() <= catchChance) {
       setCubeState('caught');
       retroAudio.playCatchSuccess();
-      setMessage(
+      const catchResult = onCatchMonster({ ...activeEnemy, status: 'none' });
+
+      await typeBattleMessage(
         lang === 'ko'
-          ? `성공! 야생의 ${eName}을(를) 포획했다!`
-          : `Success! Captured ${eName}!`
+          ? `야생의 ${eName}을(를) 잡았다!`
+          : `Wild ${eName} was caught!`,
+        32
       );
-      onCatchMonster({ ...activeEnemy });
-      await wait(1200);
-      onBattleEnd({
+      await wait(950);
+
+      if (catchResult.destination === 'pc') {
+        await typeBattleMessage(
+          lang === 'ko'
+            ? '현재 파티가 가득 차 있다!'
+            : 'Your party is currently full!',
+          32
+        );
+        await wait(950);
+        await typeBattleMessage(
+          lang === 'ko'
+            ? `${eName}은(는) PC의 BOX ${catchResult.boxNumber}로 전송되었다!`
+            : `${eName} was sent to BOX ${catchResult.boxNumber} on the PC!`,
+          32
+        );
+        await wait(1150);
+      } else if (catchResult.destination === 'full') {
+        await typeBattleMessage(
+          lang === 'ko'
+            ? '현재 파티와 PC의 모든 BOX가 가득 차 있다!'
+            : 'Both your party and all PC BOXes are full!',
+          32
+        );
+        await wait(1000);
+      } else {
+        await typeBattleMessage(
+          lang === 'ko'
+            ? `${eName}은(는) 파티에 합류했다!`
+            : `${eName} joined your party!`,
+          30
+        );
+        await wait(900);
+      }
+
+      if (!mountedRef.current) return;
+      finishBattleOnce({
         outcome: 'caught',
         rewardCoins: 60,
         roamingUid: battle.roamingUid,
@@ -360,7 +434,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     itemKey: 'potion' | 'super_potion' | 'star_gelato',
     amount: number
   ) => {
-    if (inventory[itemKey] <= 0) return;
+    if (battleEndedRef.current || inventory[itemKey] <= 0 || isMonsterFainted(activePlayer)) return;
     if (activePlayer.hp >= activePlayer.maxHp) {
       setMessage(lang === 'ko' ? '이미 체력이 가득 차 있습니다!' : 'HP is already full!');
       return;
@@ -384,8 +458,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const handleSwitchParty = async (newIdx: number) => {
-    if (newIdx === activeIdx || party[newIdx].hp <= 0) return;
-    const wasFainted = activePlayer.hp <= 0;
+    if (battleEndedRef.current || newIdx === activeIdx || isMonsterFainted(party[newIdx])) return;
+    const wasFainted = isMonsterFainted(activePlayer);
     setMenu('BUSY');
     retroAudio.playBlip();
     setActiveIdx(newIdx);
@@ -400,6 +474,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const handleRun = async () => {
+    if (battleEndedRef.current) return;
     if (battle.isArenaMaster) {
       retroAudio.playHit('weak');
       setMessage(
@@ -422,7 +497,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setMenu('BUSY');
     setMessage(lang === 'ko' ? '무사히 도망쳤다!' : 'Got away safely!');
     await wait(550);
-    onBattleEnd({ outcome: 'run', rewardCoins: 0 });
+    finishBattleOnce({ outcome: 'run', rewardCoins: 0 });
   };
 
   // Unified keyboard + virtual D-pad/A/B battle selection logic
@@ -437,14 +512,18 @@ export const BattleView: React.FC<BattleViewProps> = ({
         setShowCodexCard(false);
         return;
       }
-      if (menu === 'FIGHT' || menu === 'BAG' || (menu === 'PARTY' && activePlayer.hp > 0)) {
+      if (
+        menu === 'FIGHT' ||
+        menu === 'BAG' ||
+        (menu === 'PARTY' && !isMonsterFainted(activePlayer))
+      ) {
         retroAudio.playBlip();
         setMenu('ROOT');
       }
       return;
     }
 
-    if (menu === 'BUSY') return;
+    if (menu === 'BUSY' || battleEndedRef.current) return;
 
     const itemCount =
       menu === 'ROOT'
@@ -453,7 +532,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         ? activePlayer.moves.length + 1
         : menu === 'BAG'
         ? 4
-        : party.length + (activePlayer.hp > 0 ? 1 : 0);
+        : party.length + (!isMonsterFainted(activePlayer) ? 1 : 0);
 
     const cols = 2;
 
@@ -507,10 +586,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
       } else if (menu === 'PARTY') {
         if (cursorIdx < party.length) {
           const target = party[cursorIdx];
-          if (target && cursorIdx !== activeIdx && target.hp > 0) {
+          if (target && cursorIdx !== activeIdx && !isMonsterFainted(target)) {
             handleSwitchParty(cursorIdx);
           }
-        } else if (activePlayer.hp > 0) {
+        } else if (!isMonsterFainted(activePlayer)) {
           retroAudio.playBlip();
           setMenu('ROOT');
         }
@@ -826,7 +905,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 }}
                 className={`gen5-btn bg-[#15803D] text-white font-bold text-sm py-2.5 px-3 cursor-pointer whitespace-nowrap ${focusRing(2)}`}
               >
-                {lang === 'ko' ? '크리처 교체' : 'PARTY'}
+                {lang === 'ko' ? '포켓몬 교체' : 'PARTY'}
               </button>
               <button
                 onMouseEnter={() => setCursorIdx(3)}
@@ -988,10 +1067,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
               {party.map((mon, idx) => {
                 const sp = SPECIES[mon.speciesId];
                 const isCurrent = idx === activeIdx;
+                const fainted = isMonsterFainted(mon);
                 return (
                   <button
                     key={mon.uid}
-                    disabled={isCurrent || mon.hp <= 0}
+                    disabled={isCurrent || fainted}
                     onMouseEnter={() => setCursorIdx(idx)}
                     onClick={() => handleSwitchParty(idx)}
                     className={`gen5-btn bg-[#232B3A] text-white px-2 py-1.5 text-left cursor-pointer disabled:opacity-45 ${focusRing(idx)}`}
@@ -1000,13 +1080,20 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       <span className="truncate">{lang === 'ko' ? sp.nameKo : sp.nameEn}</span>
                       <span className="font-pixel text-[10px] tabular-nums">Lv.{mon.level}</span>
                     </div>
-                    <div className="font-pixel text-[10px] text-[#94A3B8] tabular-nums">
-                      {lang === 'ko' ? '체력' : 'HP'} {mon.hp}/{mon.maxHp}
+                    <div className="flex items-center justify-between font-pixel text-[10px] text-[#94A3B8] tabular-nums">
+                      <span>
+                        {lang === 'ko' ? '체력' : 'HP'} {mon.hp}/{mon.maxHp}
+                      </span>
+                      {fainted && (
+                        <span className="text-[#F87171] font-bold">
+                          {lang === 'ko' ? '기절' : 'FNT'}
+                        </span>
+                      )}
                     </div>
                   </button>
                 );
               })}
-              {activePlayer.hp > 0 && (
+              {!isMonsterFainted(activePlayer) && (
                 <button
                   onMouseEnter={() => setCursorIdx(party.length)}
                   onClick={() => setMenu('ROOT')}

@@ -47,7 +47,7 @@ function drawIndoorFloorBase(
   sy: number
 ) {
   const S = TILE_SIZE;
-  if (map.id === 'healstation') {
+  if (map.id === 'healstation' || map.id === 'azure_center') {
     ctx.fillStyle = (tx + ty) % 2 === 0 ? '#E6F5F2' : '#D2EBE6';
     ctx.fillRect(sx, sy, S, S);
     ctx.fillStyle = 'rgba(13, 148, 136, 0.16)';
@@ -56,7 +56,7 @@ function drawIndoorFloorBase(
       ctx.fillStyle = 'rgba(45, 212, 191, 0.2)';
       ctx.fillRect(sx, sy, S, 4);
     }
-  } else if (map.id === 'itemshop') {
+  } else if (map.id === 'itemshop' || map.id === 'azure_shop') {
     ctx.fillStyle = (tx + ty) % 2 === 0 ? '#EEF2FF' : '#E0E7FF';
     ctx.fillRect(sx, sy, S, S);
     ctx.fillStyle = 'rgba(99, 102, 241, 0.14)';
@@ -232,7 +232,7 @@ function drawTile(
     }
 
     if (tile === 'rug') {
-      if (map.id === 'healstation') {
+      if (map.id === 'healstation' || map.id === 'azure_center') {
         ctx.fillStyle = '#0F766E';
         ctx.fillRect(sx + 1, sy + 1, S - 2, S - 2);
         ctx.fillStyle = '#5EEAD4';
@@ -265,6 +265,40 @@ function drawTile(
       ctx.fillStyle = '#FACC15';
       ctx.fillRect(sx + 4, sy + 8, S - 8, 2);
       ctx.fillRect(sx + 4, sy + S - 8, S - 8, 2);
+      return;
+    }
+
+    if (tile === 'stairs_up' || tile === 'stairs_down') {
+      // Crisp 2.5D wooden staircase landing
+      ctx.fillStyle = '#2B1B10';
+      ctx.fillRect(sx + 1, sy + 1, S - 2, S - 2);
+      const stepCount = 5;
+      const stepH = Math.floor((S - 6) / stepCount);
+      for (let i = 0; i < stepCount; i++) {
+        const yPos = sy + 3 + i * stepH;
+        const isUp = tile === 'stairs_up';
+        // Rising brightness for stairs going up, deepening shade for stairs going down
+        const shadeIdx = isUp ? stepCount - 1 - i : i;
+        const treadColors = ['#E3B587', '#D29F6E', '#BA8656', '#9C6B3F', '#7B502B'];
+        ctx.fillStyle = treadColors[shadeIdx] || '#A67448';
+        ctx.fillRect(sx + 4, yPos, S - 8, stepH - 1);
+        ctx.fillStyle = '#52341C';
+        ctx.fillRect(sx + 4, yPos + stepH - 1, S - 8, 1);
+      }
+      // Wooden side railings
+      ctx.fillStyle = '#6B4423';
+      ctx.fillRect(sx + 2, sy + 2, 2, S - 4);
+      ctx.fillRect(sx + S - 4, sy + 2, 2, S - 4);
+      // Subtle animated directional chevron indicator
+      const bob = Math.round(Math.sin(timeSec * 5) * 1);
+      ctx.fillStyle = '#FEF08A';
+      if (tile === 'stairs_up') {
+        ctx.fillRect(sx + 15, sy + 6 + bob, 2, 2);
+        ctx.fillRect(sx + 13, sy + 8 + bob, 6, 2);
+      } else {
+        ctx.fillRect(sx + 13, sy + 21 + bob, 6, 2);
+        ctx.fillRect(sx + 15, sy + 23 + bob, 2, 2);
+      }
       return;
     }
 
@@ -392,12 +426,13 @@ function drawIndoorFixture(
 ) {
   const S = TILE_SIZE;
   if (tile === 'counter' || tile === 'heal_pad') {
-    const isShop = map.id === 'itemshop';
+    const isShop = map.id === 'itemshop' || map.id === 'azure_shop';
     const isCafe = map.id === 'cafe';
-    const topColor = isCafe ? '#92400E' : isShop ? '#4338CA' : '#0D9488';
-    const topHi = isCafe ? '#B45309' : isShop ? '#818CF8' : '#5EEAD4';
-    const bodyColor = isCafe ? '#5C341D' : '#E2E8F0';
-    const bodyShade = isCafe ? '#3D2111' : '#94A3B8';
+    const isHouse = map.id === 'house' || map.id === 'azure_house';
+    const topColor = isHouse ? '#EAD8BE' : isCafe ? '#92400E' : isShop ? '#4338CA' : '#0D9488';
+    const topHi = isHouse ? '#FFFBEB' : isCafe ? '#B45309' : isShop ? '#818CF8' : '#5EEAD4';
+    const bodyColor = isHouse ? '#A16236' : isCafe ? '#5C341D' : '#E2E8F0';
+    const bodyShade = isHouse ? '#784522' : isCafe ? '#3D2111' : '#94A3B8';
 
     ctx.fillStyle = 'rgba(10, 15, 24, 0.25)';
     ctx.fillRect(sx, sy + 28, S, 4);
@@ -422,6 +457,32 @@ function drawIndoorFixture(
       ctx.fillStyle = glow > 0.5 ? '#10B981' : '#38BDF8';
       ctx.fillRect(sx + 14, sy + 6, 4, 6);
       ctx.fillRect(sx + 12, sy + 8, 8, 2);
+    } else if (isHouse && tx === 2) {
+      // Kitchen stainless sink & faucet
+      ctx.fillStyle = '#64748B';
+      ctx.fillRect(sx + 6, sy + 5, 20, 8);
+      ctx.fillStyle = '#CBD5E1';
+      ctx.fillRect(sx + 8, sy + 6, 16, 6);
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillRect(sx + 15, sy + 1, 2, 5);
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(sx + 14, sy + 8, 4, 2);
+    } else if (isHouse && tx === 3) {
+      // Kitchen dual-burner stove
+      ctx.fillStyle = '#1E293B';
+      ctx.fillRect(sx + 6, sy + 5, 8, 7);
+      ctx.fillRect(sx + 18, sy + 5, 8, 7);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(sx + 8, sy + 7, 4, 3);
+      ctx.fillRect(sx + 20, sy + 7, 4, 3);
+    } else if (isHouse && tx === 1) {
+      // Kitchen cutting board & fruit bowl
+      ctx.fillStyle = '#D97706';
+      ctx.fillRect(sx + 5, sy + 5, 11, 7);
+      ctx.fillStyle = '#EF4444';
+      ctx.fillRect(sx + 20, sy + 6, 5, 5);
+      ctx.fillStyle = '#22C55E';
+      ctx.fillRect(sx + 22, sy + 5, 2, 2);
     } else if (isCafe && tx === 5) {
       ctx.fillStyle = '#1E293B';
       ctx.fillRect(sx + 8, sy - 4, 16, 12);
@@ -552,7 +613,7 @@ function drawIndoorFixture(
   }
 
   if (tile === 'table') {
-    const isStation = map.id === 'healstation';
+    const isStation = map.id === 'healstation' || map.id === 'azure_center';
     ctx.fillStyle = 'rgba(10, 15, 24, 0.26)';
     ctx.fillRect(sx + 2, sy + 23, 28, 6);
     ctx.fillStyle = isStation ? '#134E4A' : '#2A1810';
@@ -567,10 +628,11 @@ function drawIndoorFixture(
   }
 
   if (tile === 'sofa') {
+    const isCenter = map.id === 'healstation' || map.id === 'azure_center';
     const cushion =
-      map.id === 'healstation' ? '#0D9488' : map.id === 'cafe' ? '#B45309' : '#2563EB';
+      isCenter ? '#0D9488' : map.id === 'cafe' ? '#B45309' : '#2563EB';
     const highlight =
-      map.id === 'healstation' ? '#2DD4BF' : map.id === 'cafe' ? '#D97706' : '#60A5FA';
+      isCenter ? '#2DD4BF' : map.id === 'cafe' ? '#D97706' : '#60A5FA';
     ctx.fillStyle = 'rgba(10, 15, 24, 0.28)';
     ctx.fillRect(sx + 3, sy + 25, 26, 5);
     ctx.fillStyle = '#111827';

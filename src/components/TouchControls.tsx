@@ -160,15 +160,8 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         : 'bg-[#18202E]/95 border-[#556888] text-[#F8FAFC] active:border-[#38BDF8] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
     }`;
 
-  const bSubLabel =
-    bLabelMode === 'cancel'
-      ? lang === 'ko'
-        ? '취소'
-        : 'BACK'
-      : lang === 'ko'
-      ? '메뉴'
-      : 'MENU';
-
+  const showCancelButton = bLabelMode === 'cancel';
+  const bSubLabel = lang === 'ko' ? '취소' : 'BACK';
   const aSubLabel = lang === 'ko' ? '확인' : 'OK';
 
   return (
@@ -252,42 +245,38 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         <div />
       </div>
 
-      {/* Right: Enlarged Thumb-Friendly B (Menu/Cancel) & A (Confirm) Action Buttons */}
+      {/* Right: Thumb-Friendly Action Controls (Duplicate B Menu button removed; only A Confirm shown in overworld, plus B Cancel when in battle/modals) */}
       <div
-        className={`pointer-events-auto touch-control-surface flex items-end gap-3.5 p-2 rounded-2xl ${
+        className={`pointer-events-auto touch-control-surface flex items-end ${
+          showCancelButton ? 'gap-3.5' : ''
+        } p-2 rounded-2xl ${
           isOverlay ? 'bg-[#090C11]/45 backdrop-blur-[2px]' : ''
         }`}
       >
-        <button
-          type="button"
-          onTouchStart={triggerBStart(true)}
-          onTouchEnd={triggerBEnd(true)}
-          onTouchCancel={triggerBEnd(true)}
-          onMouseDown={triggerBStart(false)}
-          onMouseUp={triggerBEnd(false)}
-          onMouseLeave={() => setPressedB(false)}
-          className={`${bBtnSize} touch-control-surface rounded-full border-2 flex flex-col items-center justify-center leading-none transition-transform duration-100 cursor-pointer shadow-lg ${
-            pressedB
-              ? 'bg-[#7F1D1D]/95 border-[#FCA5A5] text-white scale-95 shadow-[0_0_16px_rgba(248,113,113,0.5)]'
-              : isOverlay
-              ? 'bg-[#1E2534]/75 border-[#64748B]/85 text-[#F1F5F9] hover:border-[#F87171]'
-              : 'bg-[#222B3B]/95 border-[#7688A6] text-[#F8FAFC]'
-          }`}
-          aria-label={
-            lang === 'ko'
-              ? bLabelMode === 'cancel'
-                ? '취소 (B)'
-                : '메뉴 (B)'
-              : bLabelMode === 'cancel'
-              ? 'Cancel (B)'
-              : 'Menu (B)'
-          }
-        >
-          <span className="font-pixel text-lg font-bold">B</span>
-          <span className="text-xs font-bold opacity-95 mt-0.5 whitespace-nowrap">
-            {bSubLabel}
-          </span>
-        </button>
+        {showCancelButton && (
+          <button
+            type="button"
+            onTouchStart={triggerBStart(true)}
+            onTouchEnd={triggerBEnd(true)}
+            onTouchCancel={triggerBEnd(true)}
+            onMouseDown={triggerBStart(false)}
+            onMouseUp={triggerBEnd(false)}
+            onMouseLeave={() => setPressedB(false)}
+            className={`${bBtnSize} touch-control-surface rounded-full border-2 flex flex-col items-center justify-center leading-none transition-transform duration-100 cursor-pointer shadow-lg ${
+              pressedB
+                ? 'bg-[#7F1D1D]/95 border-[#FCA5A5] text-white scale-95 shadow-[0_0_16px_rgba(248,113,113,0.5)]'
+                : isOverlay
+                ? 'bg-[#1E2534]/75 border-[#64748B]/85 text-[#F1F5F9] hover:border-[#F87171]'
+                : 'bg-[#222B3B]/95 border-[#7688A6] text-[#F8FAFC]'
+            }`}
+            aria-label={lang === 'ko' ? '취소 (B)' : 'Cancel (B)'}
+          >
+            <span className="font-pixel text-lg font-bold">B</span>
+            <span className="text-xs font-bold opacity-95 mt-0.5 whitespace-nowrap">
+              {bSubLabel}
+            </span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -297,7 +286,9 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           onMouseDown={triggerAStart(false)}
           onMouseUp={triggerAEnd(false)}
           onMouseLeave={() => setPressedA(false)}
-          className={`${aBtnSize} -mt-4 touch-control-surface rounded-full border-2 flex flex-col items-center justify-center leading-none transition-transform duration-100 cursor-pointer shadow-lg ${
+          className={`${aBtnSize} ${
+            showCancelButton ? '-mt-4' : ''
+          } touch-control-surface rounded-full border-2 flex flex-col items-center justify-center leading-none transition-transform duration-100 cursor-pointer shadow-lg ${
             pressedA
               ? 'bg-[#14B8A6]/95 border-[#CCFBF1] text-[#042F2E] scale-95 shadow-[0_0_18px_rgba(45,212,191,0.6)]'
               : isOverlay

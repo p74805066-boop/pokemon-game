@@ -77,7 +77,7 @@ export const PokemonMiniDexCard: React.FC<MonsterCodexCardProps> = ({
               retroAudio.playBlip();
               onClose();
             }}
-            aria-label={lang === 'ko' ? '몬스터 도감 닫기' : 'Close Monster Codex card'}
+            aria-label={lang === 'ko' ? '포켓몬 도감 닫기' : 'Close Pokédex card'}
             className="gen5-btn bg-[#19202D] text-[#CBD5E1] font-bold text-[10px] px-2 py-1 cursor-pointer shrink-0 whitespace-nowrap"
           >
             {lang === 'ko' ? '닫기' : 'Close'}

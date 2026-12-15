@@ -2,10 +2,12 @@ export type Language = 'ko' | 'en';
 
 export type GameScreenState =
   | 'TITLE_MENU'
+  | 'STARTER_SELECT'
   | 'OVERWORLD'
   | 'BATTLE'
   | 'MENU_MODAL'
   | 'SHOP_MODAL'
+  | 'PC_MODAL'
   | 'GAME_CLEAR';
 
 export type Direction = 'down' | 'up' | 'left' | 'right';
@@ -53,6 +55,8 @@ export interface SpeciesData {
   descKo: string;
 }
 
+export type StatusCondition = 'none' | 'fainted' | 'poison' | 'paralysis' | 'burn' | 'sleep';
+
 export interface MonsterInstance {
   uid: string;
   speciesId: string;
@@ -64,6 +68,7 @@ export interface MonsterInstance {
   atk: number;
   def: number;
   spd: number;
+  status: StatusCondition;
   moves: MoveInstance[];
 }
 
@@ -98,6 +103,8 @@ export type TileKind =
   | 'sofa'
   | 'indoor_plant'
   | 'rug'
+  | 'stairs_up'
+  | 'stairs_down'
   | 'arena_floor'
   | 'arena_court'
   | 'arena_wall'
@@ -113,9 +120,13 @@ export type MapId =
   | 'healstation'
   | 'itemshop'
   | 'house'
+  | 'house_2f'
   | 'cafe'
   | 'route1'
   | 'azure'
+  | 'azure_house'
+  | 'azure_shop'
+  | 'azure_center'
   | 'arena'
   | 'cave';
 
@@ -162,6 +173,7 @@ export interface NpcEntity {
     | 'yuna'
     | 'citizen'
     | 'elder'
+    | 'mom'
     | 'arena_master';
   x: number;
   y: number;

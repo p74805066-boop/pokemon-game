@@ -58,8 +58,8 @@ export const HallOfFameOverlay: React.FC<HallOfFameOverlayProps> = ({
         </h2>
         <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed mb-4 max-w-xl mx-auto">
           {lang === 'ko'
-            ? `청람시티 아스트랄 아레나의 마스터 서진과의 치열한 승부에서 승리하여 '${crestNameKo}'를 손에 넣었습니다! 파트너 크리처와 함께 이룬 빛나는 승리가 명예의 전당에 영원히 기록됩니다.`
-            : `You defeated Azure City Astral Arena Master Seojin and earned the ${crestNameEn}! Your victory alongside your partner creature is now enshrined in the Hall of Legends.`}
+            ? `청람시티 아스트랄 아레나의 마스터 서진과의 치열한 승부에서 승리하여 '${crestNameKo}'를 손에 넣었습니다! 파트너 포켓몬과 함께 이룬 빛나는 승리가 명예의 전당에 영원히 기록됩니다.`
+            : `You defeated Azure City Astral Arena Master Seojin and earned the ${crestNameEn}! Your victory alongside your partner Pokémon is now enshrined in the Hall of Legends.`}
         </p>
 
         {/* Lead Partner Spotlight & Victory Team */}
@@ -70,7 +70,7 @@ export const HallOfFameOverlay: React.FC<HallOfFameOverlayProps> = ({
             </div>
             <div className="text-center sm:text-left">
               <div className="font-pixel text-[9px] text-[#38BDF8] mb-1">
-                {lang === 'ko' ? '대표 파트너 크리처' : 'CHAMPION PARTNER'}
+                {lang === 'ko' ? '대표 파트너 포켓몬' : 'CHAMPION PARTNER'}
               </div>
               <div className="flex items-center justify-center sm:justify-start gap-2 mb-1">
                 <span className="font-bold text-base sm:text-lg text-white">
@@ -133,7 +133,7 @@ export const HallOfFameOverlay: React.FC<HallOfFameOverlayProps> = ({
             </div>
             <div className="bg-[#141C2B] border border-[#2B374D] py-1.5 px-2">
               <div className="font-pixel text-[8px] text-[#94A3B8] mb-0.5">
-                {lang === 'ko' ? '몬스터 도감' : 'CODEX'}
+                {lang === 'ko' ? '포켓몬 도감' : 'POKÉDEX'}
               </div>
               <div className="font-pixel text-xs text-[#38BDF8] tabular-nums">
                 {caughtCount} / 8

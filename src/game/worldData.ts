@@ -35,7 +35,11 @@ export const INDOOR_MAP_IDS: ReadonlySet<MapId> = new Set<MapId>([
   'healstation',
   'itemshop',
   'house',
+  'house_2f',
   'cafe',
+  'azure_house',
+  'azure_shop',
+  'azure_center',
   'arena',
 ]);
 
@@ -215,7 +219,7 @@ function buildItemShopInterior(): TileKind[][] {
   return grid;
 }
 
-// 4. Tamer's House Interior (13x10)
+// 4. Player's House 1F Interior — Living Room & Kitchen (13x10)
 function buildHouseInterior(): TileKind[][] {
   const W = 13;
   const H = 10;
@@ -228,25 +232,82 @@ function buildHouseInterior(): TileKind[][] {
     })
   );
 
+  // Cozy living room rug
   for (let y = 4; y <= 6; y++) {
     for (let x = 4; x <= 8; x++) {
       grid[y][x] = 'rug';
     }
   }
 
-  grid[2][1] = 'bed';
-  grid[3][1] = 'bed';
-  grid[2][3] = 'bookshelf';
-  grid[2][4] = 'bookshelf';
-  grid[2][6] = 'tv';
-  grid[5][6] = 'table';
-  grid[4][10] = 'table';
-  grid[5][10] = 'sofa';
-  grid[2][11] = 'indoor_plant';
-  grid[7][1] = 'indoor_plant';
+  // Kitchen area along top-left wall (counter, sink, stove)
+  grid[2][1] = 'counter';
+  grid[2][2] = 'counter';
+  grid[2][3] = 'counter';
 
+  // Living room media & bookcase along top wall (leaving sunlit windows at x=5, 8 visible)
+  grid[2][6] = 'tv';
+  grid[2][7] = 'bookshelf';
+
+  // Stairs leading up to 2F bedroom
+  grid[2][10] = 'stairs_up';
+  grid[2][11] = 'indoor_plant';
+
+  // Living room dining table & sofa
+  grid[5][6] = 'table';
+  grid[5][8] = 'sofa';
+
+  // Potted houseplants
+  grid[7][1] = 'indoor_plant';
+  grid[7][11] = 'indoor_plant';
+
+  // Front entrance exit mat leading out to Starlight Town
   grid[8][6] = 'exit_mat';
   grid[9][6] = 'exit_mat';
+  return grid;
+}
+
+// 4B. Player's House 2F Interior — Player's Bedroom (13x10)
+function buildHouse2FInterior(): TileKind[][] {
+  const W = 13;
+  const H = 10;
+  const grid: TileKind[][] = Array.from({ length: H }, (_, y) =>
+    Array.from({ length: W }, (_, x) => {
+      if (y === 0 || y === 1 || x === 0 || x === W - 1 || y === H - 1) {
+        return 'wall_house' as TileKind;
+      }
+      return 'floor_wood' as TileKind;
+    })
+  );
+
+  // Bedroom rug
+  for (let y = 4; y <= 6; y++) {
+    for (let x = 4; x <= 8; x++) {
+      grid[y][x] = 'rug';
+    }
+  }
+
+  // Bed (player starts directly beside the bed at (2, 3))
+  grid[2][1] = 'bed';
+  grid[3][1] = 'bed';
+
+  // Desk & personal computer
+  grid[2][3] = 'table';
+  grid[2][4] = 'terminal';
+
+  // Bookshelves & bedroom TV
+  grid[2][6] = 'bookshelf';
+  grid[2][7] = 'bookshelf';
+  grid[2][8] = 'tv';
+
+  // Stairs leading down to 1F living room
+  grid[2][10] = 'stairs_down';
+  grid[2][11] = 'indoor_plant';
+
+  // Cozy bedroom accents (leaving center path to stairs wide open)
+  grid[5][11] = 'sofa';
+  grid[7][1] = 'indoor_plant';
+  grid[7][11] = 'indoor_plant';
+
   return grid;
 }
 
@@ -347,10 +408,10 @@ function buildRoute1Tiles(): TileKind[][] {
   return grid;
 }
 
-// 7. Azure City - Astral Plaza (26x20, Second Town with Grand Astral Arena)
+// 7. Azure City - Astral Plaza (26x22, Second Town with Grand Astral Arena & Pokémon Center)
 function buildAzureCityTiles(): TileKind[][] {
   const W = 26;
-  const H = 20;
+  const H = 22;
   const grid: TileKind[][] = Array.from({ length: H }, () =>
     Array.from({ length: W }, () => 'plaza_stone' as TileKind)
   );
@@ -372,19 +433,24 @@ function buildAzureCityTiles(): TileKind[][] {
     set(W - 1, y, 'tree');
   }
 
-  // Southern canal overlook
-  rect(0, 17, W - 1, 19, 'water');
-  rect(1, 16, W - 2, 16, 'plaza_border');
+  // Southern canal overlook (expanded smoothly by 2 tiles for the new Pokémon Center plaza)
+  rect(0, 19, W - 1, 21, 'water');
+  rect(1, 18, W - 2, 18, 'plaza_border');
 
-  // Grand mosaic boulevards leading straight to the Astral Arena
+  // Grand mosaic boulevards leading straight to the Astral Arena & all building entrances
   rect(3, 10, 24, 11, 'plaza_mosaic');
-  rect(11, 7, 13, 15, 'plaza_mosaic');
+  rect(11, 7, 13, 17, 'plaza_mosaic');
 
-  // Scenic pocket parks
-  rect(2, 13, 7, 15, 'grass');
-  rect(18, 13, 23, 15, 'grass');
-  set(2, 15, 'tree');
-  set(23, 15, 'tree');
+  // Welcome mosaic paths to Azure Lounge (House), Azure Spire (Shop), and Azure Pokémon Center
+  rect(4, 6, 4, 9, 'plaza_mosaic');
+  rect(21, 6, 21, 9, 'plaza_mosaic');
+  rect(11, 17, 22, 17, 'plaza_mosaic');
+  rect(17, 12, 17, 17, 'plaza_mosaic');
+
+  // Scenic south-west pocket park
+  rect(2, 13, 7, 16, 'grass');
+  set(2, 16, 'tree');
+  set(24, 15, 'tree');
 
   // Guardian Star Statues flanking the Arena entrance
   set(10, 7, 'arena_statue');
@@ -399,12 +465,103 @@ function buildAzureCityTiles(): TileKind[][] {
   set(9, 14, 'planter');
   set(15, 14, 'planter');
   set(7, 13, 'bench');
-  set(17, 13, 'bench');
+  set(15, 15, 'bench');
 
   // East Portal Gate back to Breezy Meadow Trail
   set(25, 10, 'portal_gate');
   set(25, 11, 'portal_gate');
 
+  return grid;
+}
+
+// 7B. Azure City - Residential House Interior (13x10, distinct layout from Player's House)
+function buildAzureHouseInterior(): TileKind[][] {
+  const W = 13;
+  const H = 10;
+  const grid: TileKind[][] = Array.from({ length: H }, (_, y) =>
+    Array.from({ length: W }, (_, x) => {
+      if (y === 0 || y === 1 || x === 0 || x === W - 1 || y === H - 1) {
+        return 'wall_house' as TileKind;
+      }
+      return 'floor_wood' as TileKind;
+    })
+  );
+
+  // Cozy left-side living room rug
+  for (let y = 4; y <= 6; y++) {
+    for (let x = 2; x <= 5; x++) {
+      grid[y][x] = 'rug';
+    }
+  }
+
+  // Kitchenette on top-left
+  grid[2][1] = 'counter';
+  grid[2][2] = 'counter';
+
+  // Media & bookshelves along upper wall (windows at x=5, 8 remain clear)
+  grid[2][4] = 'tv';
+  grid[2][6] = 'bookshelf';
+  grid[2][7] = 'bookshelf';
+
+  // Study desk & bed in right-hand bedroom alcove
+  grid[2][9] = 'table';
+  grid[2][11] = 'bed';
+  grid[3][11] = 'bed';
+
+  // Dining table & cozy seating
+  grid[5][3] = 'table';
+  grid[5][2] = 'sofa';
+  grid[6][5] = 'sofa';
+
+  // Decorative houseplants
+  grid[7][1] = 'indoor_plant';
+  grid[7][11] = 'indoor_plant';
+
+  // Bottom exit mat
+  grid[8][6] = 'exit_mat';
+  grid[9][6] = 'exit_mat';
+  return grid;
+}
+
+// 7C. Azure City - Spire Boutique & Item Shop Interior (13x10, distinct layout from Starlight Shop)
+function buildAzureShopInterior(): TileKind[][] {
+  const W = 13;
+  const H = 10;
+  const grid: TileKind[][] = Array.from({ length: H }, (_, y) =>
+    Array.from({ length: W }, (_, x) => {
+      if (y === 0 || y === 1 || x === 0 || x === W - 1 || y === H - 1) {
+        return 'wall_shop' as TileKind;
+      }
+      return 'floor_shop' as TileKind;
+    })
+  );
+
+  // Right-side sales counter (clerk stands at (10,3), player talks from (8,3))
+  for (let y = 2; y <= 5; y++) {
+    grid[y][9] = 'counter';
+  }
+  grid[5][10] = 'counter';
+  grid[5][11] = 'counter';
+
+  // Left & center merchandise display shelves
+  grid[3][2] = 'shop_shelf';
+  grid[3][3] = 'shop_shelf';
+  grid[4][2] = 'shop_shelf';
+  grid[4][3] = 'shop_shelf';
+
+  grid[3][5] = 'shop_shelf';
+  grid[3][6] = 'shop_shelf';
+
+  grid[6][2] = 'shop_shelf';
+  grid[6][3] = 'shop_shelf';
+
+  // Plants & waiting accents
+  grid[2][1] = 'indoor_plant';
+  grid[7][11] = 'indoor_plant';
+
+  // Bottom exit mat
+  grid[8][6] = 'exit_mat';
+  grid[9][6] = 'exit_mat';
   return grid;
 }
 
@@ -537,8 +694,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         h: 4,
         doorX: 24,
         doorY: 6,
-        labelEn: 'Healing Station',
-        labelKo: '힐링 스테이션',
+        labelEn: 'Pokémon Center',
+        labelKo: '포켓몬 센터',
       },
       {
         id: 'starlight_house',
@@ -549,8 +706,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         h: 4,
         doorX: 5,
         doorY: 18,
-        labelEn: "Tamer's House",
-        labelKo: '테이머의 집',
+        labelEn: "Player's House",
+        labelKo: '주인공의 집',
       },
     ],
     portals: [
@@ -630,8 +787,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 7,
         targetDir: 'up',
         arrowDir: 'up',
-        labelKo: '힐링 스테이션',
-        labelEn: 'Healing Station',
+        labelKo: '포켓몬 센터',
+        labelEn: 'Pokémon Center',
         isDoor: true,
       },
       {
@@ -642,8 +799,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         targetY: 7,
         targetDir: 'up',
         arrowDir: 'up',
-        labelKo: '테이머의 집',
-        labelEn: "Tamer's House",
+        labelKo: '주인공의 집 1층',
+        labelEn: "Player's House 1F",
         isDoor: true,
       },
     ],
@@ -663,12 +820,12 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         ],
         rewardCoins: 350,
         dialogueEn: [
-          'Welcome to Starlight Town Central Plaza! Your Astral Monster partner looks full of energy.',
+          'Welcome to Starlight Town Central Plaza! Your partner Pokémon looks full of energy.',
           "Let's test how strong our teams have grown right here by the fountain!",
         ],
         dialogueKo: [
-          '별빛마을 중앙 광장에 잘 왔어! 네 파트너 크리처도 컨디션이 아주 좋아 보이는걸.',
-          '분수대 앞에서 우리 아스트랄 몬스터들이 얼마나 성장했는지 정식 대결로 겨뤄보자!',
+          '별빛마을 중앙 광장에 잘 왔어! 네 파트너 포켓몬도 컨디션이 아주 좋아 보이는걸.',
+          '분수대 앞에서 우리 포켓몬들이 얼마나 성장했는지 정식 대결로 겨뤄보자!',
         ],
       },
       {
@@ -681,11 +838,11 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         nameKo: '소꿉친구 소라',
         dialogueEn: [
           'Every building around the plaza is open! And if you travel west along Breezy Meadow Trail, you will reach Azure City and its grand Astral Arena!',
-          'Train your creatures, stock up on Capture Cubes, and challenge the Arena Master!',
+          'Train your Pokémon, stock up on Capture Cubes, and challenge the Arena Master!',
         ],
         dialogueKo: [
           '광장 주변 건물들은 모두 들어갈 수 있어! 그리고 서쪽 산들바람 들판길을 끝까지 건너면 아스트랄 아레나가 있는 청람시티가 나와!',
-          '크리처들을 단련하고 청람시티 아레나 마스터에게 도전해 봐!',
+          '포켓몬들을 단련하고 청람시티 아레나 마스터에게 도전해 봐!',
         ],
       },
     ],
@@ -698,9 +855,9 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         titleEn: 'Starlight Plaza Directory',
         titleKo: '별빛마을 중앙 광장 안내판',
         textEn:
-          'North: Item Shop · Starlight Café · Healing Station | West: Breezy Meadow Trail → Azure City Arena | East: Crystal Cavern',
+          'North: Item Shop · Starlight Café · Pokémon Center | West: Breezy Meadow Trail → Azure City Arena | East: Crystal Cavern',
         textKo:
-          '북쪽: 아이템 상점 · 별빛 카페 · 힐링 스테이션 / 서쪽: 산들바람 들판길 → 청람시티(아레나) / 동쪽: 수정 동굴',
+          '북쪽: 아이템 상점 · 별빛 카페 · 포켓몬 센터 / 서쪽: 산들바람 들판길 → 청람시티(아레나) / 동쪽: 수정 동굴',
       },
       {
         id: 'item_cube_park',
@@ -806,13 +963,15 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         y: 2,
         dir: 'down',
         isHealer: true,
-        nameEn: 'Station Medic Hana',
-        nameKo: '힐링 매니저 하나',
+        nameEn: 'Center Nurse Hana',
+        nameKo: '포켓몬 센터 간호사',
         dialogueEn: [
-          'Welcome to the Starlight Healing Station! Let me restore your Astral Monsters to full vitality!',
+          'Hello! Welcome to the Pokémon Center.',
+          'Would you like me to restore your Pokémon to full health?',
         ],
         dialogueKo: [
-          '별빛마을 힐링 스테이션에 어서 오세요! 지친 크리처들의 체력과 기력을 바로 회복시켜 드릴게요.',
+          '안녕하세요! 포켓몬 센터입니다.',
+          '포켓몬을 회복시켜 드릴까요?',
         ],
       },
       {
@@ -824,10 +983,10 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         nameEn: 'Young Tamer',
         nameKo: '모험가 테이머',
         dialogueEn: [
-          'You can heal your entire party for free at the counter, and review your Monster Codex records on the Explorer Terminal!',
+          'You can heal your entire party for free at the counter, and use the PC in the corner to deposit, withdraw, or organize Pokémon in BOX 1–8!',
         ],
         dialogueKo: [
-          '카운터에서 언제든지 무료로 크리처를 회복할 수 있어요! 오른쪽 위 단말기에서는 몬스터 도감과 파티 현황도 확인할 수 있답니다.',
+          '카운터에서 언제든지 무료로 포켓몬을 회복할 수 있어요! 오른쪽 위 PC에서는 BOX 1~8에 보관된 포켓몬을 맡기거나 꺼내고 정리할 수도 있답니다.',
         ],
       },
     ],
@@ -837,28 +996,28 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         kind: 'terminal',
         x: 10,
         y: 2,
-        titleEn: 'Explorer Terminal',
-        titleKo: '모험가 단말기',
-        textEn: 'Connected to the Astria Creature Archive & Monster Codex Network.',
-        textKo: '아스트리아 크리처 기록 및 몬스터 도감 네트워크에 접속했습니다.',
+        titleEn: 'Pokémon Center PC',
+        titleKo: '포켓몬 센터 PC',
+        textEn: 'Connected to the Pokémon Storage System.',
+        textKo: '포켓몬 보관 시스템에 접속했습니다.',
       },
       {
         id: 'book_station',
         kind: 'sign',
         x: 2,
         y: 2,
-        titleEn: 'Tamer Care Guide',
-        titleKo: '힐링 스테이션 안내 책자',
+        titleEn: 'Pokémon Center Guide',
+        titleKo: '포켓몬 센터 안내 책자',
         textEn:
-          'Tip: Press [I] in the overworld or during battle to open the Monster Codex summary for a creature anytime.',
+          'Tip: Press [I] in the overworld or during battle to open the Pokédex summary for a Pokémon anytime.',
         textKo:
-          '안내: 필드나 배틀 중에 [I] 키를 누르면 크리처의 속성과 몬스터 도감 설명을 원할 때 바로 확인할 수 있습니다.',
+          '안내: 필드나 배틀 중에 [I] 키를 누르면 포켓몬의 속성과 포켓몬 도감 설명을 원할 때 바로 확인할 수 있습니다.',
       },
     ],
     zones: [
       {
-        nameEn: 'Starlight Town - Healing Station',
-        nameKo: '별빛마을 - 힐링 스테이션',
+        nameEn: 'Starlight Town - Pokémon Center',
+        nameKo: '별빛마을 - 포켓몬 센터',
         minX: 0,
         maxX: 12,
         minY: 0,
@@ -1001,39 +1160,36 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         labelEn: 'Starlight Town - Central Plaza',
         isDoor: true,
       },
+      {
+        x: 10,
+        y: 2,
+        targetMap: 'house_2f',
+        targetX: 9,
+        targetY: 2,
+        targetDir: 'left',
+        arrowDir: 'up',
+        labelKo: '주인공의 집 2층',
+        labelEn: "Player's Room 2F",
+      },
     ],
     npcs: [
       {
-        id: 'house_elder',
-        sprite: 'elder',
-        x: 5,
+        id: 'mom_npc',
+        sprite: 'mom',
+        x: 4,
         y: 4,
         dir: 'down',
-        nameEn: 'Creature Researcher',
-        nameKo: '몬스터 연구가 할아버지',
-        givesGiftItem: { itemId: 'capture_cube', amount: 3 },
+        nameEn: 'Mom',
+        nameKo: '엄마',
         dialogueEn: [
-          'Oh, a young tamer visiting my home! It warms my heart to see your partner creature walking beside you.',
-          'Take these 3 Capture Cubes—try registering all 8 species in your Monster Codex!',
+          'You are finally setting off on your adventure!',
+          'Make lots of wonderful memories together with your Pokémon.',
+          'Whenever you feel tired or need a break, come home anytime!',
         ],
         dialogueKo: [
-          '허허, 우리 집에 젊은 테이머가 찾아왔구나! 파트너 크리처와 사이좋게 걷는 모습이 참 보기 좋구나.',
-          '모험에 보탬이 되도록 캡처 큐브 3개를 줄 테니 몬스터 도감 8종 완성에 도전해 보렴!',
-        ],
-      },
-      {
-        id: 'house_resident',
-        sprite: 'citizen',
-        x: 9,
-        y: 5,
-        dir: 'left',
-        nameEn: 'Starlight Resident',
-        nameKo: '별빛마을 주민',
-        dialogueEn: [
-          'Deep inside Crystal Cavern to the east, rare Pebblin and Luminoth dwell near the glowing blue crystals.',
-        ],
-        dialogueKo: [
-          '동쪽 수정 동굴 깊숙한 곳에는 푸른 수정 옆에서 돌멩구와 별빛나방이 살고 있다고 해요!',
+          '드디어 모험을 떠나는구나!',
+          '포켓몬과 함께 즐거운 추억을 많이 만들고 오렴.',
+          '힘들거나 지치면 언제든지 집으로 돌아오렴!',
         ],
       },
     ],
@@ -1043,20 +1199,20 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         kind: 'sign',
         x: 6,
         y: 2,
-        titleEn: 'Astria News TV',
-        titleKo: '텔레비전',
+        titleEn: 'Living Room TV',
+        titleKo: '거실 텔레비전',
         textEn:
-          'TV Broadcast: "Clear starlit skies over Starlight Harbor today! Ideal weather for walking Breezy Meadow Trail."',
+          'TV Broadcast: "Clear starlit skies over Starlight Town today! A wonderful day to begin a new journey."',
         textKo:
-          'TV 방송: "오늘 별빛마을 항구는 맑고 화창합니다! 산들바람 들판길 산책과 크리처 훈련에 딱 좋은 날씨네요."',
+          'TV 방송: "오늘 별빛마을은 맑고 화창합니다! 새로운 모험을 떠나기에 딱 좋은 날씨네요."',
       },
       {
         id: 'house_bookshelf',
         kind: 'sign',
-        x: 4,
+        x: 7,
         y: 2,
-        titleEn: 'Monster Codex Field Notes',
-        titleKo: '몬스터 도감 연구 노트',
+        titleEn: 'Adventure Field Notes',
+        titleKo: '모험 상성 메모',
         textEn:
           'Elemental Chart: Nature beats Water & Stone, Flame beats Nature, Water beats Flame & Stone, Electric beats Water & Wind!',
         textKo:
@@ -1065,8 +1221,82 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
     ],
     zones: [
       {
-        nameEn: "Starlight Town - Tamer's House",
-        nameKo: '별빛마을 - 테이머의 집',
+        nameEn: "Player's House 1F",
+        nameKo: '주인공의 집 1층',
+        minX: 0,
+        maxX: 12,
+        minY: 0,
+        maxY: 9,
+      },
+    ],
+  },
+
+  house_2f: {
+    id: 'house_2f',
+    width: 13,
+    height: 10,
+    tiles: buildHouse2FInterior(),
+    buildings: [],
+    encounterConfig: {
+      safeTileRate: 0,
+      tallGrassRate: 0,
+      caveFloorRate: 0,
+      cooldownSteps: 0,
+    },
+    portals: [
+      {
+        x: 10,
+        y: 2,
+        targetMap: 'house',
+        targetX: 9,
+        targetY: 2,
+        targetDir: 'left',
+        arrowDir: 'down',
+        labelKo: '주인공의 집 1층',
+        labelEn: "Player's House 1F",
+      },
+    ],
+    npcs: [],
+    pickups: [
+      {
+        id: 'house2f_pc',
+        kind: 'terminal',
+        x: 4,
+        y: 2,
+        titleEn: 'My Computer',
+        titleKo: '내 컴퓨터',
+        textEn: 'Logged into your personal Explorer PC!',
+        textKo: '내 방 컴퓨터에 접속했습니다!',
+      },
+      {
+        id: 'house2f_bookshelf',
+        kind: 'sign',
+        x: 6,
+        y: 2,
+        titleEn: 'Bedroom Bookshelf',
+        titleKo: '방 책장',
+        textEn:
+          'Packed with guides about Starlight Town, Breezy Meadow Trail, and the Azure City Arena!',
+        textKo:
+          '별빛마을과 산들바람 들판길, 그리고 청람시티 아레나에 대한 모험 안내서가 빼곡히 꽂혀 있다.',
+      },
+      {
+        id: 'house2f_tv',
+        kind: 'sign',
+        x: 8,
+        y: 2,
+        titleEn: 'Bedroom TV',
+        titleKo: '텔레비전',
+        textEn:
+          'A special program about young trainers starting their adventure with their partner is playing!',
+        textKo:
+          '파트너 포켓몬과 함께 첫 모험을 떠나는 트레이너들의 특집 방송이 나오고 있다!',
+      },
+    ],
+    zones: [
+      {
+        nameEn: "Player's House 2F",
+        nameKo: '주인공의 집 2층',
         minX: 0,
         maxX: 12,
         minY: 0,
@@ -1139,10 +1369,10 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         nameEn: 'Café Regular',
         nameKo: '카페 단골 손님',
         dialogueEn: [
-          'Nothing beats relaxing in Starlight Café with a Starlight Gelato after an intense creature battle.',
+          'Nothing beats relaxing in Starlight Café with a Starlight Gelato after an intense Pokémon battle.',
         ],
         dialogueKo: [
-          '치열한 크리처 대결을 마치고 별빛 카페에서 별빛 젤라토를 먹으며 쉬는 게 최고랍니다.',
+          '치열한 포켓몬 배틀을 마치고 별빛 카페에서 별빛 젤라토를 먹으며 쉬는 게 최고랍니다.',
         ],
       },
     ],
@@ -1246,7 +1476,7 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         ],
         rewardCoins: 420,
         dialogueEn: [
-          'Heading west to Azure City Arena? Let me test your Astral Monsters here on Breezy Meadow Trail first!',
+          'Heading west to Azure City Arena? Let me test your Pokémon here on Breezy Meadow Trail first!',
         ],
         dialogueKo: [
           '서쪽 청람시티 아스트랄 아레나에 도전하러 가는 길이야? 그 전에 산들바람 들판길에서 나와 실력을 겨뤄보자!',
@@ -1307,7 +1537,7 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
   azure: {
     id: 'azure',
     width: 26,
-    height: 20,
+    height: 22,
     tiles: buildAzureCityTiles(),
     encounterConfig: {
       safeTileRate: 0,
@@ -1323,8 +1553,10 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         y: 2,
         w: 4,
         h: 4,
-        labelEn: 'Azure Lounge',
-        labelKo: '청람 관전 라운지',
+        doorX: 4,
+        doorY: 6,
+        labelEn: 'Azure Residence',
+        labelKo: '청람 관전 주택',
       },
       {
         id: 'azure_arena',
@@ -1345,8 +1577,22 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         y: 2,
         w: 4,
         h: 4,
-        labelEn: 'Azure Spire',
-        labelKo: '청람 전망타워',
+        doorX: 21,
+        doorY: 6,
+        labelEn: 'Azure Spire Shop',
+        labelKo: '청람 전망타워 상점',
+      },
+      {
+        id: 'azure_center_bldg',
+        kind: 'healstation',
+        x: 18,
+        y: 13,
+        w: 5,
+        h: 4,
+        doorX: 20,
+        doorY: 17,
+        labelEn: 'Pokémon Center',
+        labelKo: '포켓몬 센터',
       },
     ],
     portals: [
@@ -1373,6 +1619,18 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         labelEn: 'Breezy Meadow Trail',
       },
       {
+        x: 4,
+        y: 5,
+        targetMap: 'azure_house',
+        targetX: 6,
+        targetY: 7,
+        targetDir: 'up',
+        arrowDir: 'up',
+        labelKo: '청람 관전 주택',
+        labelEn: 'Azure Residence',
+        isDoor: true,
+      },
+      {
         x: 12,
         y: 6,
         targetMap: 'arena',
@@ -1384,24 +1642,32 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         labelEn: 'Azure Astral Arena',
         isDoor: true,
       },
+      {
+        x: 21,
+        y: 5,
+        targetMap: 'azure_shop',
+        targetX: 6,
+        targetY: 7,
+        targetDir: 'up',
+        arrowDir: 'up',
+        labelKo: '청람 전망타워 상점',
+        labelEn: 'Azure Spire Shop',
+        isDoor: true,
+      },
+      {
+        x: 20,
+        y: 16,
+        targetMap: 'azure_center',
+        targetX: 6,
+        targetY: 7,
+        targetDir: 'up',
+        arrowDir: 'up',
+        labelKo: '청람시티 포켓몬 센터',
+        labelEn: 'Azure City Pokémon Center',
+        isDoor: true,
+      },
     ],
     npcs: [
-      {
-        id: 'azure_medic',
-        sprite: 'medic',
-        x: 19,
-        y: 12,
-        dir: 'down',
-        isHealer: true,
-        nameEn: 'Azure Medic',
-        nameKo: '청람시티 힐링 매니저',
-        dialogueEn: [
-          'Welcome to Azure City! Let me restore your Astral Monsters to full health before your Arena challenge!',
-        ],
-        dialogueKo: [
-          '청람시티에 잘 오셨어요! 아레나에 도전하기 전에 지친 크리처들을 완벽히 회복시켜 드릴게요.',
-        ],
-      },
       {
         id: 'azure_fan',
         sprite: 'citizen',
@@ -1412,9 +1678,11 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         nameKo: '청람시티 시민',
         dialogueEn: [
           'That grand sapphire-and-gold stadium straight ahead is the Azure Astral Arena! Master Seojin awaits challengers inside.',
+          'You can heal your party and use the PC at the new Pokémon Center just south-east of the plaza!',
         ],
         dialogueKo: [
           '바로 북쪽에 보이는 웅장한 건물이 청람 아스트랄 아레나예요! 안에서 서진 마스터님이 도전자를 기다리고 있답니다.',
+          '광장 남동쪽에 새로 문을 연 포켓몬 센터에서 무료 회복과 PC 보관함을 이용할 수 있어요!',
         ],
       },
       {
@@ -1451,8 +1719,8 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         y: 9,
         titleEn: 'Azure City Welcome',
         titleKo: '청람시티 환영 안내판',
-        textEn: 'Welcome to Azure City! North: Astral Arena · East: Breezy Meadow Trail',
-        textKo: '푸른 빛의 도시 청람시티에 오신 것을 환영합니다! 북쪽: 아스트랄 아레나 / 동쪽: 산들바람 들판길',
+        textEn: 'Welcome to Azure City! North: Arena & Spire Shop · South-East: Pokémon Center · East: Breezy Meadow Trail',
+        textKo: '푸른 빛의 도시 청람시티에 오신 것을 환영합니다! 북쪽: 아레나·전망타워 상점 / 남동쪽: 포켓몬 센터 / 동쪽: 들판길',
       },
       {
         id: 'item_cube_azure',
@@ -1472,7 +1740,333 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         minX: 0,
         maxX: 25,
         minY: 0,
-        maxY: 19,
+        maxY: 21,
+      },
+    ],
+  },
+
+  azure_house: {
+    id: 'azure_house',
+    width: 13,
+    height: 10,
+    tiles: buildAzureHouseInterior(),
+    buildings: [],
+    encounterConfig: {
+      safeTileRate: 0,
+      tallGrassRate: 0,
+      caveFloorRate: 0,
+      cooldownSteps: 0,
+    },
+    portals: [
+      {
+        x: 6,
+        y: 8,
+        targetMap: 'azure',
+        targetX: 4,
+        targetY: 6,
+        targetDir: 'down',
+        arrowDir: 'down',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+        isDoor: true,
+      },
+      {
+        x: 6,
+        y: 9,
+        targetMap: 'azure',
+        targetX: 4,
+        targetY: 6,
+        targetDir: 'down',
+        arrowDir: 'down',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+        isDoor: true,
+      },
+    ],
+    npcs: [
+      {
+        id: 'azure_house_host',
+        sprite: 'mom',
+        x: 4,
+        y: 4,
+        dir: 'down',
+        nameEn: 'Azure Resident Mina',
+        nameKo: '청람시티 주민 미나',
+        dialogueEn: [
+          'Welcome to Azure City!',
+          'Astral Plaza is where many Pokémon trainers gather from all across the region.',
+          'Before challenging the Gym, it is a great idea to rest and heal at the Pokémon Center!',
+          'If you have caught lots of Pokémon, be sure to use the PC inside the Pokémon Center!',
+        ],
+        dialogueKo: [
+          '청람시티에 온 것을 환영해!',
+          '아스트랄 광장은 많은 포켓몬 트레이너가 모이는 장소란다.',
+          '체육관에 도전하기 전에 포켓몬 센터에서 회복하는 게 좋을 거야!',
+          '포켓몬을 많이 잡았다면 포켓몬 센터의 PC를 이용해 봐!',
+        ],
+      },
+      {
+        id: 'azure_house_collector',
+        sprite: 'elder',
+        x: 9,
+        y: 5,
+        dir: 'left',
+        nameEn: 'Veteran Collector',
+        nameKo: '포켓몬 연구 애호가',
+        givesGiftItem: { itemId: 'capture_cube', amount: 3 },
+        dialogueEn: [
+          'Lowering a wild Pokémon’s HP first makes catching it much easier—and if your party has 6, it automatically goes straight to PC BOX 1!',
+          'Take these 3 Capture Cubes as a welcome gift for visiting Azure City!',
+        ],
+        dialogueKo: [
+          '야생 포켓몬은 체력을 적당히 줄인 뒤 포획하면 성공률이 훨씬 높아진단다! 파티가 6마리로 가득 차도 자동으로 PC BOX에 전송되니 안심해.',
+          '청람시티에 온 기념으로 캡처 큐브 3개를 선물할게. 도감 완성에 잘 써 보렴!',
+        ],
+      },
+    ],
+    pickups: [
+      {
+        id: 'azure_house_tv',
+        kind: 'sign',
+        x: 4,
+        y: 2,
+        titleEn: 'Azure Channel TV',
+        titleKo: '청람 방송 TV',
+        textEn:
+          'TV Feature: "Arena Master Seojin favors fast Electric, Wind, and Psychic partners—prepare balanced types!"',
+        textKo:
+          'TV 특집: "아레나 마스터 서진은 빠른 전기·바람·에스퍼 타입을 즐겨 쓰니 상성에 맞춰 파티를 구성해 보세요!"',
+      },
+      {
+        id: 'azure_house_book',
+        kind: 'sign',
+        x: 7,
+        y: 2,
+        titleEn: 'Azure Strategy Book',
+        titleKo: '청람시티 공략 노트',
+        textEn:
+          'Tip: Rock-type moves hit Flying-types hard, and Dark-type moves are super effective against Psychic-types!',
+        textKo:
+          '공략 메모: 바위 기술은 바람 타입에게 큰 피해를 주고, 어둠 기술은 에스퍼 타입에게 효과가 굉장하다!',
+      },
+    ],
+    zones: [
+      {
+        nameEn: 'Azure City - Residence',
+        nameKo: '청람시티 - 청람 관전 주택',
+        minX: 0,
+        maxX: 12,
+        minY: 0,
+        maxY: 9,
+      },
+    ],
+  },
+
+  azure_shop: {
+    id: 'azure_shop',
+    width: 13,
+    height: 10,
+    tiles: buildAzureShopInterior(),
+    buildings: [],
+    encounterConfig: {
+      safeTileRate: 0,
+      tallGrassRate: 0,
+      caveFloorRate: 0,
+      cooldownSteps: 0,
+    },
+    portals: [
+      {
+        x: 6,
+        y: 8,
+        targetMap: 'azure',
+        targetX: 21,
+        targetY: 6,
+        targetDir: 'down',
+        arrowDir: 'down',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+        isDoor: true,
+      },
+      {
+        x: 6,
+        y: 9,
+        targetMap: 'azure',
+        targetX: 21,
+        targetY: 6,
+        targetDir: 'down',
+        arrowDir: 'down',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+        isDoor: true,
+      },
+    ],
+    npcs: [
+      {
+        id: 'azure_clerk',
+        sprite: 'clerk',
+        x: 10,
+        y: 3,
+        dir: 'left',
+        isShopkeeper: true,
+        nameEn: 'Azure Shop Clerk',
+        nameKo: '청람 상점 점원',
+        dialogueEn: [
+          'Welcome to the Azure Spire Item Shop! Stock up on Capture Cubes and recovery items before your Gym match!',
+        ],
+        dialogueKo: [
+          '청람 전망타워 상점에 어서 오세요! 체육관 도전에 필요한 캡처 큐브와 회복약을 준비해 드릴게요!',
+        ],
+      },
+      {
+        id: 'azure_shop_guide',
+        sprite: 'sora',
+        x: 5,
+        y: 5,
+        dir: 'down',
+        nameEn: 'Spire Trainer Sora',
+        nameKo: '전망타워 트레이너 소라',
+        givesGiftItem: { itemId: 'super_potion', amount: 1 },
+        dialogueEn: [
+          'Preparing healing items here before entering the Astral Arena makes a huge difference against Master Seojin!',
+          'Here—take this spare Hi-Potion from me. Good luck on your challenge!',
+        ],
+        dialogueKo: [
+          '서진 관장님과의 승부는 장기전이 될 수 있어서 회복약을 넉넉히 챙겨 두는 게 정말 중요해요!',
+          '응원의 의미로 제가 아껴 둔 고급 회복 포션 1개를 드릴게요. 꼭 승리하세요!',
+        ],
+      },
+    ],
+    pickups: [
+      {
+        id: 'azure_shop_shelf',
+        kind: 'sign',
+        x: 5,
+        y: 3,
+        titleEn: 'Azure Spire Display',
+        titleKo: '청람 상점 진열대',
+        textEn:
+          'Best-sellers for Arena Challengers: Capture Cubes, Heal Potions, Hi-Potions, and Starlight Gelatos!',
+        textKo:
+          '아레나 도전자 추천 상품: 캡처 큐브, 회복 포션, 고급 회복 포션, 별빛 젤라토가 깔끔히 진열되어 있다!',
+      },
+    ],
+    zones: [
+      {
+        nameEn: 'Azure City - Spire Shop',
+        nameKo: '청람시티 - 전망타워 상점',
+        minX: 0,
+        maxX: 12,
+        minY: 0,
+        maxY: 9,
+      },
+    ],
+  },
+
+  azure_center: {
+    id: 'azure_center',
+    width: 13,
+    height: 10,
+    tiles: buildHealStationInterior(),
+    buildings: [],
+    encounterConfig: {
+      safeTileRate: 0,
+      tallGrassRate: 0,
+      caveFloorRate: 0,
+      cooldownSteps: 0,
+    },
+    portals: [
+      {
+        x: 6,
+        y: 8,
+        targetMap: 'azure',
+        targetX: 20,
+        targetY: 17,
+        targetDir: 'down',
+        arrowDir: 'down',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+        isDoor: true,
+      },
+      {
+        x: 6,
+        y: 9,
+        targetMap: 'azure',
+        targetX: 20,
+        targetY: 17,
+        targetDir: 'down',
+        arrowDir: 'down',
+        labelKo: '청람시티 - 아스트랄 광장',
+        labelEn: 'Azure City - Astral Plaza',
+        isDoor: true,
+      },
+    ],
+    npcs: [
+      {
+        id: 'azure_center_nurse',
+        sprite: 'medic',
+        x: 6,
+        y: 2,
+        dir: 'down',
+        isHealer: true,
+        nameEn: 'Azure Center Nurse',
+        nameKo: '청람시티 포켓몬 센터 간호사',
+        dialogueEn: [
+          'Hello! Welcome to the Azure City Pokémon Center.',
+          'Would you like me to restore your Pokémon to full health?',
+        ],
+        dialogueKo: [
+          '안녕하세요! 청람시티 포켓몬 센터입니다.',
+          '포켓몬을 회복시켜 드릴까요?',
+        ],
+      },
+      {
+        id: 'azure_center_trainer',
+        sprite: 'yuna',
+        x: 4,
+        y: 5,
+        dir: 'right',
+        nameEn: 'Resting Trainer',
+        nameKo: '휴식 중인 트레이너',
+        dialogueEn: [
+          'Resting here after battles feels great! Plus, the PC in the corner shares the exact same BOX 1–8 storage as Starlight Town!',
+        ],
+        dialogueKo: [
+          '배틀 후에 여기서 무료로 회복하니까 정말 든든해! 오른쪽 위 PC는 별빛마을 센터와 BOX 1~8 보관함이 그대로 연동된대.',
+        ],
+      },
+    ],
+    pickups: [
+      {
+        id: 'terminal_azure_center',
+        kind: 'terminal',
+        x: 10,
+        y: 2,
+        titleEn: 'Azure Center PC',
+        titleKo: '청람시티 포켓몬 센터 PC',
+        textEn: 'Connected to the Pokémon Storage System.',
+        textKo: '포켓몬 보관 시스템에 접속했습니다.',
+      },
+      {
+        id: 'book_azure_center',
+        kind: 'sign',
+        x: 2,
+        y: 2,
+        titleEn: 'Pokémon Center Notice',
+        titleKo: '포켓몬 센터 안내 책자',
+        textEn:
+          'Visiting the Azure City Pokémon Center registers it as your emergency return center whenever all party Pokémon faint.',
+        textKo:
+          '청람시티 포켓몬 센터를 이용하면 전투에서 모든 포켓몬이 기절했을 때 자동으로 이곳으로 돌아와 회복할 수 있습니다.',
+      },
+    ],
+    zones: [
+      {
+        nameEn: 'Azure City - Pokémon Center',
+        nameKo: '청람시티 - 포켓몬 센터',
+        minX: 0,
+        maxX: 12,
+        minY: 0,
+        maxY: 9,
       },
     ],
   },
@@ -1536,11 +2130,11 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         rewardCoins: 1500,
         dialogueEn: [
           'Welcome to the Azure Astral Arena! I am Seojin, Master of the Starlight Stage.',
-          'Show me the bond you and your Astral Monsters have forged on your journey—no holding back and no retreating!',
+          'Show me the bond you and your Pokémon have forged on your journey—no holding back and no retreating!',
         ],
         dialogueKo: [
           '청람 아스트랄 아레나에 잘 왔어! 나는 눈부신 별빛 무대를 지키는 아레나 마스터 서진이야.',
-          '별빛마을에서 여기까지 함께 달려온 너와 파트너 크리처의 유대를 보여줘! 정식 아레나 승부, 지금 시작할게!',
+          '별빛마을에서 여기까지 함께 달려온 너와 파트너 포켓몬의 유대를 보여줘! 정식 아레나 승부, 지금 시작할게!',
         ],
       },
       {
@@ -1553,7 +2147,7 @@ export const INITIAL_MAPS: Record<MapId, GameMap> = {
         nameKo: '아레나 가이드',
         givesGiftItem: { itemId: 'super_potion', amount: 1 },
         dialogueEn: [
-          'Welcome, challenger! Master Seojin commands a fierce 3-creature team led by his Lv.10 Sparklynx.',
+          'Welcome, challenger! Master Seojin commands a fierce 3-Pokémon team led by his Lv.10 Sparklynx.',
           'Take this Hi-Potion on the house and give it everything you have!',
         ],
         dialogueKo: [

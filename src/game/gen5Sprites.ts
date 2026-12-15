@@ -59,6 +59,7 @@ function buildCharacterFrame(
     | 'yuna'
     | 'citizen'
     | 'elder'
+    | 'mom'
     | 'arena_master'
 ): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(28, 38);
@@ -182,6 +183,20 @@ function buildCharacterFrame(
       jacketHi: '#A78BFA',
       jacketDk: '#4C1D95',
       pants: '#1E293B',
+      bag: '',
+    },
+    mom: {
+      // Warm homey chestnut hair, coral cardigan & cream apron highlight
+      hat: '',
+      hatDark: '',
+      hatAccent: '',
+      hair: '#6B3E26',
+      skin: '#FCE0C6',
+      skinSh: '#E2B48D',
+      jacket: '#E11D48',
+      jacketHi: '#FFF1F2',
+      jacketDk: '#9F1239',
+      pants: '#334155',
       bag: '',
     },
     arena_master: {
@@ -1078,6 +1093,7 @@ export interface SpriteBank {
     | 'yuna'
     | 'citizen'
     | 'elder'
+    | 'mom'
     | 'arena_master',
     HTMLCanvasElement
   >;
@@ -1129,6 +1145,7 @@ export function getGen5Sprites(): SpriteBank {
       yuna: buildCharacterFrame('down', 0, 'yuna'),
       citizen: buildCharacterFrame('down', 0, 'citizen'),
       elder: buildCharacterFrame('down', 0, 'elder'),
+      mom: buildCharacterFrame('down', 0, 'mom'),
       arena_master: buildCharacterFrame('down', 0, 'arena_master'),
     },
     monsters: {
